@@ -807,12 +807,201 @@ function hexToRgb(hex) {
     const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
-function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false }) {
+/* ============================================================
+   BATTLE MODE
+   The quiet skirmishes in the sky, scaled up to a war: the same
+   pinpoint ships, thin tracers and soft flashes, but thousands of
+   them, with two lines of capital ships trading slow lances of
+   light across the whole screen.
+
+   It is paced to feel epic rather than frantic. Fighters take the
+   better part of a minute to circle a furball, tracers crawl across
+   the gap, and a capital ship goes down perhaps once a minute in a
+   slow bloom. Purely visual, and entirely optional.
+
+   The simulation is plain data, kept apart from the drawing, so it
+   can be exercised headlessly. Every list has a hard cap so a six
+   hour session can never pile up.
+   ============================================================ */
+function makeBattle(W, H) {
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const st = {
+        anchors: [], fighters: [], bySide: [], caps: [], beams: [], tracers: [], booms: [], sparks: [],
+        t: 0, tracerAcc: 0, kills: 0, capKills: 0,
+    };
+    const A = clamp(Math.round((W * H) / 110000), 5, 9);
+    for (let i = 0; i < A; i++) {
+        st.anchors.push({
+            bx: rnd(0.12, 0.88), by: rnd(0.14, 0.86), ax: rnd(0.04, 0.1), ay: rnd(0.04, 0.09),
+            /* a furball wanders its patch of sky over several minutes */
+            fx: rnd(0.000012, 0.00003), fy: rnd(0.000014, 0.000034), ph: rnd(0, 6.283),
+            size: rnd(80, 170), x: 0, y: 0,
+        });
+        st.bySide.push([[], []]);
+    }
+    const N = clamp(Math.round((W * H) / 480), 600, 2400);
+    for (let i = 0; i < N; i++) {
+        const side = i & 1;
+        /* pairs share a furball, so every furball holds both sides. Using
+           i % A directly correlates with i & 1 whenever A is even, which
+           left each furball single-sided with nobody to fight. */
+        const a = (i >> 1) % A;
+        st.fighters.push({
+            side, a, r: rnd(0.2, 1), th: rnd(0, 6.283),
+            /* opposite sides circle the same furball in opposite directions,
+               taking 30 to 60 seconds for a lap: two forces sliding through
+               each other, not a swarm of flies */
+            w: (side ? -1 : 1) * rnd(0.0001, 0.0002),
+            ph: rnd(0, 6.283), wob: rnd(0.08, 0.22),
+            x: 0, y: 0, dead: 0,
+        });
+        st.bySide[a][side].push(st.fighters[i]);
+    }
+    const mkCap = (kind, side, lo, hi) => ({
+        kind, side, hx: rnd(lo, hi), hy: rnd(0.08, 0.92), amp: rnd(0.008, 0.025),
+        f: rnd(0.00002, 0.00005), ph: rnd(0, 6.283), x: 0, y: 0,
+        next: rnd(3000, 16000), dead: 0, doomAt: 0, since: -99999,
+    });
+    const nD = clamp(Math.round(W / 120), 5, 12);
+    const nWS = W > 900 ? 3 : 2;
+    for (let side = 0; side < 2; side++) {
+        const lo = side ? 0.66 : 0.04, hi = side ? 0.96 : 0.34; // two lines facing each other
+        for (let k = 0; k < nD; k++)
+            st.caps.push(mkCap("dread", side, lo, hi));
+        for (let k = 0; k < nWS; k++)
+            st.caps.push(mkCap("sun", side, lo, hi));
+    }
+    function step(dt, bm) {
+        st.t += dt;
+        const t = st.t;
+        for (const a of st.anchors) {
+            a.x = (a.bx + Math.sin(t * a.fx + a.ph) * a.ax) * W;
+            a.y = (a.by + Math.cos(t * a.fy + a.ph * 1.3) * a.ay) * H;
+        }
+        for (const f of st.fighters) {
+            if (f.dead > 0) {
+                f.dead -= dt;
+                continue;
+            }
+            const a = st.anchors[f.a];
+            f.th += f.w * dt;
+            const R = f.r * a.size;
+            f.x = a.x + Math.cos(f.th) * R + Math.sin(f.th * 2.3 + f.ph) * R * f.wob;
+            f.y = a.y + Math.sin(f.th) * R * 0.62 + Math.cos(f.th * 1.7 + f.ph) * R * f.wob * 0.8;
+        }
+        /* gunfire: a slow bolt crosses from one fighter to an enemy in the
+           same furball, about six a second across the whole screen */
+        st.tracerAcc += dt * 0.006 * bm;
+        while (st.tracerAcc >= 1) {
+            st.tracerAcc -= 1;
+            const f = st.fighters[(Math.random() * st.fighters.length) | 0];
+            if (f.dead > 0)
+                continue;
+            const foes = st.bySide[f.a][1 - f.side];
+            const g = foes[(Math.random() * foes.length) | 0];
+            if (!g || g.dead > 0)
+                continue;
+            st.tracers.push({ from: f, to: g, born: t, life: rnd(1100, 1800), side: f.side });
+        }
+        /* a bolt that arrives sometimes finds its mark */
+        const flying = [];
+        for (const tr of st.tracers) {
+            if (t - tr.born < tr.life) {
+                flying.push(tr);
+                continue;
+            }
+            const g = tr.to;
+            if (g.dead <= 0 && Math.random() < 0.22) {
+                st.booms.push({ x: g.x, y: g.y, born: t, life: rnd(1000, 1700), size: rnd(3, 7), cap: 0.55 });
+                if (Math.random() < 0.5) {
+                    st.sparks.push({ x: g.x, y: g.y, vx: rnd(-0.008, 0.008), vy: rnd(-0.008, 0.008), born: t, life: rnd(1400, 2400) });
+                }
+                g.dead = rnd(5000, 11000); // a replacement flies in after a while
+                g.th = rnd(0, 6.283);
+                g.r = rnd(0.2, 1);
+                st.kills++;
+            }
+        }
+        st.tracers = flying;
+        for (const c of st.caps) {
+            if (c.doomAt && t >= c.doomAt) {
+                c.dead = rnd(18000, 34000);
+                c.doomAt = 0;
+            }
+            if (c.dead > 0) {
+                c.dead -= dt;
+                if (c.dead <= 0) {
+                    c.hy = rnd(0.08, 0.92);
+                    c.since = t;
+                } // warps back in, fading up
+                continue;
+            }
+            c.x = (c.hx + Math.sin(t * c.f + c.ph) * c.amp) * W;
+            c.y = (c.hy + Math.cos(t * c.f * 0.7 + c.ph) * c.amp * 0.6) * H;
+            if (t > c.next && bm > 0.2 && !c.doomAt) {
+                const foes = st.caps.filter((o) => o.side !== c.side && o.dead <= 0 && !o.doomAt);
+                if (foes.length) {
+                    const shots = c.kind === "sun" ? 3 : 1;
+                    for (let k = 0; k < shots; k++) {
+                        const tgt = foes[(Math.random() * foes.length) | 0];
+                        const delay = k * rnd(500, 1000); // a war sun's volley rolls out, lance by lance
+                        const hitAt = t + delay + 800;
+                        st.beams.push({
+                            from: c, to: tgt, ox: rnd(-10, 10), oy: rnd(-7, 7),
+                            born: t + delay, life: rnd(2000, 3400), side: c.side, heavy: c.kind === "sun",
+                        });
+                        st.booms.push({
+                            x: tgt.x + rnd(-6, 6), y: tgt.y + rnd(-5, 5), born: hitAt,
+                            life: rnd(1400, 2200), size: c.kind === "sun" ? rnd(10, 16) : rnd(7, 11), cap: 0.6,
+                        });
+                        /* now and then a lance breaks a capital ship */
+                        if (!tgt.doomAt && Math.random() < (c.kind === "sun" ? 0.012 : 0.005)) {
+                            tgt.doomAt = hitAt + 250;
+                            st.booms.push({
+                                x: tgt.x, y: tgt.y, born: hitAt + 250, life: rnd(4200, 6000),
+                                size: tgt.kind === "sun" ? rnd(46, 64) : rnd(30, 42), ring: true, cap: 0.8,
+                            });
+                            for (let k2 = 0; k2 < 8; k2++) {
+                                st.sparks.push({
+                                    x: tgt.x, y: tgt.y, vx: rnd(-0.02, 0.02), vy: rnd(-0.02, 0.02),
+                                    born: hitAt + 250, life: rnd(2600, 4200),
+                                });
+                            }
+                            st.capKills++;
+                        }
+                    }
+                }
+                c.next = t + (c.kind === "sun" ? rnd(12000, 26000) : rnd(9000, 20000)) / Math.max(0.5, bm);
+            }
+        }
+        st.beams = st.beams.filter((b) => t - b.born < b.life);
+        st.booms = st.booms.filter((b) => t - b.born < b.life);
+        for (const sp of st.sparks) {
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+        }
+        st.sparks = st.sparks.filter((sp) => t - sp.born < sp.life);
+        if (st.tracers.length > 60)
+            st.tracers.splice(0, st.tracers.length - 60);
+        if (st.booms.length > 70)
+            st.booms.splice(0, st.booms.length - 70);
+        if (st.sparks.length > 160)
+            st.sparks.splice(0, st.sparks.length - 160);
+        if (st.beams.length > 40)
+            st.beams.splice(0, st.beams.length - 40);
+    }
+    return { st, step };
+}
+function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, battle = false }) {
     const ref = useRef(null);
     const live = useRef({ heat: 0, slow: false, pulse: null });
     live.current.heat = clamp(intensity, 0, 1);
     live.current.slow = !!slow;
     live.current.pulse = pulse;
+    live.current.battle = !!battle;
+    const reduceMotion = typeof window !== "undefined" && typeof window.matchMedia === "function"
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const stillKey = moving && !reduceMotion ? "live" : battle ? "still-battle" : "still";
     useEffect(() => {
         const cv = ref.current;
         if (!cv)
@@ -830,8 +1019,189 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false }) {
         let heat = live.current.heat;
         let nextFight = 0;
         let seenPulse = null;
+        /* battle mode eases in and out rather than snapping; the simulation is
+           only created once it is wanted and thrown away once it has faded */
+        let bmix = live.current.battle ? 1 : 0;
+        let battleSim = null;
+        let boomSprite = null;
         const rnd = (a, b) => a + Math.random() * (b - a);
         const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        function makeBoomSprite() {
+            const size = 128;
+            const off = document.createElement("canvas");
+            off.width = size;
+            off.height = size;
+            const o = off.getContext("2d");
+            if (!o)
+                return null;
+            const g = o.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+            g.addColorStop(0, "rgba(255,236,196,1)");
+            g.addColorStop(0.4, "rgba(255,168,92,0.5)");
+            g.addColorStop(1, "rgba(255,140,60,0)");
+            o.fillStyle = g;
+            o.fillRect(0, 0, size, size);
+            return off;
+        }
+        /* A capital ship at this distance is a light, not a silhouette:
+           a soft glow in its side's colour around a bright core. */
+        function makeHalo(rgb) {
+            const size = 64;
+            const off = document.createElement("canvas");
+            off.width = size;
+            off.height = size;
+            const o = off.getContext("2d");
+            if (!o)
+                return null;
+            const g = o.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+            g.addColorStop(0, `rgba(${rgb},0.9)`);
+            g.addColorStop(0.28, `rgba(${rgb},0.34)`);
+            g.addColorStop(1, `rgba(${rgb},0)`);
+            o.fillStyle = g;
+            o.fillRect(0, 0, size, size);
+            return off;
+        }
+        let halos = null;
+        function drawCapital(c, bm, t) {
+            const fadeUp = clamp((t - c.since) / 2500, 0, 1);
+            const a = bm * fadeUp;
+            if (a < 0.01)
+                return;
+            const halo = halos && halos[c.side];
+            const core = c.side ? "248,214,168" : "206,228,252";
+            ctx.globalCompositeOperation = "lighter";
+            if (c.kind === "sun") {
+                /* a war sun: a round glow, a steady core, one faint ring */
+                if (halo) {
+                    ctx.globalAlpha = 0.55 * a;
+                    ctx.drawImage(halo, c.x - 12, c.y - 12, 24, 24);
+                }
+                ctx.globalAlpha = a;
+                ctx.fillStyle = `rgba(${core},0.95)`;
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = `rgba(${core},0.16)`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.ellipse(c.x, c.y, 9, 3.4, -0.35, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            else {
+                /* a dreadnought: a longer glow with a short bright spine,
+                   lying along the line of battle, facing the enemy */
+                if (halo) {
+                    ctx.globalAlpha = 0.5 * a;
+                    ctx.drawImage(halo, c.x - 11, c.y - 4.5, 22, 9);
+                }
+                ctx.globalAlpha = a;
+                const dir = c.side ? -1 : 1;
+                ctx.strokeStyle = `rgba(${core},0.85)`;
+                ctx.lineWidth = 1.3;
+                ctx.beginPath();
+                ctx.moveTo(c.x - 3.5 * dir, c.y);
+                ctx.lineTo(c.x + 3.5 * dir, c.y);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = "source-over";
+        }
+        function drawBattle(bm) {
+            const st = battleSim.st;
+            const t = st.t;
+            /* lances between the lines: they swell, hold, and fade */
+            ctx.globalCompositeOperation = "lighter";
+            for (const b of st.beams) {
+                const e = (t - b.born) / b.life;
+                if (e < 0 || e > 1)
+                    continue;
+                const env = Math.sin(Math.PI * e);
+                const x1 = b.from.x, y1 = b.from.y, x2 = b.to.x + b.ox, y2 = b.to.y + b.oy;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.strokeStyle = b.side ? `rgba(255,170,110,${0.13 * env * bm})` : `rgba(150,205,255,${0.13 * env * bm})`;
+                ctx.lineWidth = b.heavy ? 5 : 3.5;
+                ctx.stroke();
+                ctx.strokeStyle = b.side ? `rgba(255,222,190,${0.48 * env * bm})` : `rgba(214,236,255,${0.48 * env * bm})`;
+                ctx.lineWidth = b.heavy ? 1.3 : 1;
+                ctx.stroke();
+            }
+            ctx.globalCompositeOperation = "source-over";
+            for (const c of st.caps)
+                if (c.dead <= 0)
+                    drawCapital(c, bm, t);
+            /* thousands of fighters as pinpoints, in the same colours as the
+               quiet skirmishes. Two shimmer groups per side, drifting slowly
+               out of phase, so the swarms glint rather than sit flat. */
+            const limit = st.fighters.length * bm;
+            for (let side = 0; side < 2; side++) {
+                for (let group = 0; group < 2; group++) {
+                    ctx.beginPath();
+                    for (let i = 0; i < limit; i++) {
+                        const f = st.fighters[i];
+                        if (f.side !== side || ((i >> 1) & 1) !== group || f.dead > 0)
+                            continue;
+                        ctx.rect(f.x, f.y, 1.5, 1.5);
+                    }
+                    const shimmer = 0.8 + 0.2 * Math.sin(t * 0.0011 + group * 2.1 + side * 0.7);
+                    ctx.fillStyle = side
+                        ? `rgba(238,196,140,${0.62 * shimmer * bm})`
+                        : `rgba(184,214,246,${0.62 * shimmer * bm})`;
+                    ctx.fill();
+                }
+            }
+            /* bolts crawling across the gap between two ships */
+            for (const tr of st.tracers) {
+                const e = (t - tr.born) / tr.life;
+                if (e < 0 || e > 1)
+                    continue;
+                const fx = tr.from.x, fy = tr.from.y, gx = tr.to.x, gy = tr.to.y;
+                const dx = gx - fx, dy = gy - fy, m = Math.hypot(dx, dy) || 1;
+                const hx = fx + dx * e, hy = fy + dy * e;
+                const len = Math.min(12, m * 0.25);
+                ctx.strokeStyle = tr.side
+                    ? `rgba(255,186,120,${0.6 * Math.sin(Math.PI * e) * bm})`
+                    : `rgba(150,205,255,${0.6 * Math.sin(Math.PI * e) * bm})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(hx - (dx / m) * len, hy - (dy / m) * len);
+                ctx.lineTo(hx, hy);
+                ctx.stroke();
+            }
+            /* flashes: small and quick-ish for fighters, a slow bloom and a
+               spreading ring when a capital ship goes */
+            if (boomSprite) {
+                ctx.globalCompositeOperation = "lighter";
+                for (const b of st.booms) {
+                    const age = t - b.born;
+                    if (age < 0)
+                        continue;
+                    const e = age / b.life;
+                    if (e >= 1)
+                        continue;
+                    const sz = b.size * (0.45 + 1.45 * Math.pow(e, 0.35));
+                    ctx.globalAlpha = Math.min(b.cap || 0.6, Math.pow(1 - e, 1.8) * 0.95) * bm;
+                    ctx.drawImage(boomSprite, b.x - sz, b.y - sz, sz * 2, sz * 2);
+                    if (b.ring) {
+                        ctx.globalAlpha = 1;
+                        ctx.strokeStyle = `rgba(255,214,168,${(1 - e) * 0.32 * bm})`;
+                        ctx.lineWidth = 1.4 * (1 - e) + 0.4;
+                        ctx.beginPath();
+                        ctx.arc(b.x, b.y, b.size * (0.6 + 2.6 * e), 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                }
+                ctx.globalAlpha = 1;
+            }
+            for (const sp of st.sparks) {
+                const e = (t - sp.born) / sp.life;
+                if (e < 0 || e >= 1)
+                    continue;
+                ctx.fillStyle = `rgba(255,${(214 - 50 * e) | 0},${(160 - 80 * e) | 0},${(1 - e) * 0.7 * bm})`;
+                ctx.fillRect(sp.x, sp.y, 1.4, 1.4);
+            }
+            ctx.globalCompositeOperation = "source-over";
+        }
         function buildLayer(blobs) {
             const size = Math.ceil(R * 2.2);
             const off = document.createElement("canvas");
@@ -864,6 +1234,10 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false }) {
             ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
             R = Math.hypot(W, H) / 2;
             const count = clamp(Math.round((W * H) / 3200), 160, 460);
+            if (battleSim)
+                battleSim = makeBattle(W, H);
+            boomSprite = boomSprite || makeBoomSprite();
+            halos = halos || [makeHalo("150,205,255"), makeHalo("255,176,104")];
             stars = [];
             for (let i = 0; i < count; i++) {
                 const inArm = Math.random() < 0.6;
@@ -1030,7 +1404,9 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false }) {
         function draw(now, dt) {
             const cx = W / 2;
             const cy = H * 0.46;
-            const heatEased = heat * heat * (3 - 2 * heat);
+            const heatBase = heat * heat * (3 - 2 * heat);
+            /* battle mode drives the nebula to full burn regardless of round */
+            const heatEased = Math.max(heatBase, bmix * 0.85);
             ctx.clearRect(0, 0, W, H);
             ctx.globalCompositeOperation = "lighter";
             if (cold) {
@@ -1088,6 +1464,8 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false }) {
             /* muzzle flashes and shockwaves glow, so they add rather than cover */
             ctx.globalCompositeOperation = "lighter";
             drawFights(now, cx, cy);
+            if (battleSim && bmix > 0.01)
+                drawBattle(bmix);
             drawWaves(now, cx, cy);
             ctx.globalCompositeOperation = "source-over";
         }
@@ -1105,6 +1483,18 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false }) {
                 seenPulse = p.id;
                 waves.push({ born: now, rgb: hexToRgb(p.color || "#c9a24b") });
             }
+            /* battle mode: ease the mix, create the sim on demand, free it once
+               faded out, so leaving it off costs nothing at all */
+            const wantBattle = live.current.battle ? 1 : 0;
+            bmix += (wantBattle - bmix) * (1 - Math.pow(0.5, raw / 1300));
+            if (wantBattle && !battleSim)
+                battleSim = makeBattle(W, H);
+            if (!wantBattle && bmix < 0.005) {
+                bmix = 0;
+                battleSim = null;
+            }
+            if (battleSim)
+                battleSim.step(dt, bmix);
             stepFights(now, dt);
             draw(now, dt);
             raf = requestAnimationFrame(frame);
@@ -1114,6 +1504,11 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false }) {
             raf = requestAnimationFrame(frame);
         else {
             heat = live.current.heat;
+            if (live.current.battle) {
+                battleSim = makeBattle(W, H);
+                battleSim.step(900, 1);
+                bmix = 1;
+            }
             draw(0, 16);
         }
         let resizeTimer = 0;
@@ -1128,7 +1523,7 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false }) {
             clearTimeout(resizeTimer);
             window.removeEventListener("resize", onResize);
         };
-    }, [moving]);
+    }, [moving, stillKey]);
     return (React.createElement(React.Fragment, null,
         React.createElement("canvas", { ref: ref, style: { position: "fixed", inset: 0, width: "100%", height: "100%", zIndex: 0, display: "block" } }),
         React.createElement("div", { style: {
@@ -1822,6 +2217,13 @@ const ICONS = {
     clock: React.createElement(React.Fragment, null,
         React.createElement("circle", { cx: "30", cy: "30", r: "20" }),
         React.createElement("path", { d: "M30 17v14l10 6" })),
+    battle: React.createElement(React.Fragment, null,
+        React.createElement("path", { d: "M17 43 45 15" }),
+        React.createElement("path", { d: "M13 36l11 11" }),
+        React.createElement("path", { d: "M11 49l5-5" }),
+        React.createElement("path", { d: "M43 43 15 15" }),
+        React.createElement("path", { d: "M36 47l11-11" }),
+        React.createElement("path", { d: "M49 49l-5-5" })),
 };
 function Icon({ name, size = 18, color = "currentColor", width = 5, style }) {
     return (React.createElement("svg", { viewBox: "0 0 60 60", width: size, height: size, style: { display: "block", flex: "none", color, ...style }, "aria-hidden": "true" },
@@ -2369,7 +2771,10 @@ const Wheel = React.forwardRef(function Wheel({ list }, ref) {
         }
         return () => window.removeEventListener("resize", on);
     }, [measure]);
-    useEffect(() => { S.current.hi = -1; draw(); }, [list, draw]);
+    /* Reset the highlight only when the slices themselves change, not every
+       time a render hands over a fresh array with the same factions in it. */
+    const listSig = list.map((f) => f.id).join("|");
+    useEffect(() => { S.current.hi = -1; draw(); }, [listSig, draw]);
     React.useImperativeHandle(ref, () => ({
         spin(targetIndex, done) {
             if (S.current.spinning)
@@ -2570,26 +2975,30 @@ function Draft({ onExit, onUseFactions }) {
         const player = engine.players[pi];
         const round = Math.floor(engine.ti / engine.players.length) + 1;
         const eligible = engine.pool.filter((f) => !player.bans[f.id]);
+        /* The dial stays exactly as it landed, needle on the result, until
+           Continue is pressed. Removing the faction on landing redrew the dial
+           one slice short under a stationary needle, so it appeared to point
+           at a different faction than the one just drafted. */
         const doSpin = () => {
-            if (!eligible.length)
+            if (!eligible.length || landed)
                 return;
             const target = Math.floor(Math.random() * eligible.length);
             wheelRef.current && wheelRef.current.spin(target, () => {
-                const faction = eligible[target];
-                setEngine((e) => {
-                    const players = e.players.map((p, i) => (i === pi ? { ...p, picks: [...p.picks, faction] } : p));
-                    return { ...e, players, pool: e.pool.filter((f) => f.id !== faction.id) };
-                });
-                setLanded({ faction, player });
+                setLanded({ faction: eligible[target], player, playerIndex: pi });
             });
         };
+        /* Continue is where the pick is actually committed: into the player's
+           hand and out of the pool, then on to the next spin. */
         const advance = () => {
+            const pick = landed;
             setLanded(null);
             setEngine((e) => {
-                const nextTi = e.ti + 1;
-                if (nextTi >= e.queue.length)
-                    return { ...e, ti: nextTi };
-                return { ...e, ti: nextTi };
+                let { players, pool } = e;
+                if (pick) {
+                    players = players.map((p, i) => (i === pick.playerIndex ? { ...p, picks: [...p.picks, pick.faction] } : p));
+                    pool = pool.filter((f) => f.id !== pick.faction.id);
+                }
+                return { ...e, players, pool, ti: e.ti + 1 };
             });
         };
         return (React.createElement("div", { className: "ti4-scroll", style: { height: "100%", overflowY: "auto", padding: "18px 18px 40px", position: "relative", zIndex: 2 } },
@@ -2847,7 +3256,7 @@ function IconBtn({ glyph, onClick, disabled, label, strong }) {
             opacity: disabled ? 0.3 : 1, fontSize: 17,
         } }, glyph));
 }
-function TopBar({ state, dispatch, clock, onUndo, onRedo, canUndo, canRedo, onMenu, onScores }) {
+function TopBar({ state, dispatch, clock, onUndo, onRedo, canUndo, canRedo, onMenu, onScores, battle, onToggleBattle }) {
     const paused = !!state.pausedAt;
     const lead = Math.max(...state.players.map((q) => q.vp));
     return (React.createElement("div", { style: {
@@ -2863,6 +3272,15 @@ function TopBar({ state, dispatch, clock, onUndo, onRedo, canUndo, canRedo, onMe
         React.createElement("button", { onClick: () => dispatch({ type: paused ? "RESUME" : "PAUSE" }), title: paused ? "Resume" : "Pause", style: { display: "flex", alignItems: "center", gap: 7, padding: "6px 11px", borderRadius: 8, border: `1px solid ${paused ? T.amber : T.edge}`, flex: "none" } },
             React.createElement(Icon, { name: paused ? "play" : "pause", size: 13, color: paused ? T.amberHi : T.faint, width: 6 }),
             React.createElement("span", { style: { fontFamily: MONO, fontSize: 13, color: paused ? T.amberHi : T.dim, fontWeight: 600 } }, fmtClock(clock.game))),
+        React.createElement("button", { onClick: onToggleBattle, "aria-pressed": !!battle, "aria-label": battle ? "Battle mode on" : "Battle mode off", title: battle ? "Battle mode: on" : "Battle mode", style: {
+                display: "flex", alignItems: "center", gap: 7, padding: "6px 10px", borderRadius: 8, flex: "none",
+                border: `1px solid ${battle ? "rgba(217,122,106,0.6)" : T.edge}`,
+                background: battle ? "rgba(217,122,106,0.14)" : "transparent",
+                color: battle ? "#f0b4a6" : T.faint,
+                transition: "background 200ms, border-color 200ms, color 200ms",
+            } },
+            React.createElement(Icon, { name: "battle", size: 14, width: 6 }),
+            React.createElement("span", { style: { fontFamily: BODY, fontSize: 9.5, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase" } }, "Battle")),
         React.createElement("button", { onClick: onScores, className: "ti4-scroll", style: { flex: 1, display: "flex", gap: 6, overflowX: "auto", justifyContent: "center" } }, state.players.map((p) => {
             const c = colorOf(p.colorId).hex;
             const top = p.vp === lead && p.vp > 0;
@@ -3195,7 +3613,7 @@ function ActionPhase({ state, dispatch, clock }) {
                 React.createElement("div", { style: { fontFamily: MONO, fontSize: 10.5, color: T.faint, opacity: 0.75 } },
                     fmtClock(livePlayer.totalMs + turnMs),
                     " total"))))) : null),
-        React.createElement("div", { style: { flex: "none", padding: "0 16px 12px" } },
+        card.mode === "banner" && (React.createElement("div", { style: { flex: "none", padding: "0 16px 12px" } },
             React.createElement(Eyebrow, { style: { marginBottom: 8 } },
                 "Turn order \u00B7 round ",
                 state.round),
@@ -3241,7 +3659,7 @@ function ActionPhase({ state, dispatch, clock }) {
                                         } }, card2.n));
                                 }),
                                 p.passed && (React.createElement("span", { style: { fontFamily: BODY, fontSize: 9, letterSpacing: "0.16em", textTransform: "uppercase", color: T.faint } }, "Passed")))))));
-            }))),
+            })))),
         !allPassed && livePlayer && (React.createElement("div", { style: { borderTop: `1px solid ${T.edge}`, background: "rgba(6,10,19,0.9)", flex: "none" } },
             React.createElement("div", { style: { display: "flex", alignItems: "stretch", gap: 10, padding: "14px 16px", flexWrap: "wrap" } },
                 myCards.map((c) => {
@@ -3658,6 +4076,9 @@ function Extracomputer() {
     const [resumable, setResumable] = useState(null);
     const [archive, setArchive] = useState([]);
     const [prefill, setPrefill] = useState(null);
+    /* A visual preference, kept outside the game state so it never touches
+       undo, the save, or the archive. Remembered on this device. */
+    const [battle, setBattle] = useState(false);
     const toastTimer = useRef(null);
     const saveTimer = useRef(null);
     const archived = useRef({});
@@ -3689,6 +4110,14 @@ function Extracomputer() {
         });
         loadArchive().then((a) => { if (alive)
             setArchive(a); });
+        (async () => {
+            try {
+                const r = window.storage && (await window.storage.get("ti4:battle:v1"));
+                if (alive && r && r.value === "1")
+                    setBattle(true);
+            }
+            catch (e) { /* off by default */ }
+        })();
         return () => { alive = false; };
     }, []);
     /* autosave the live game */
@@ -3803,6 +4232,17 @@ function Extracomputer() {
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
     }, [doUndo, doRedo]);
+    const toggleBattle = useCallback(() => {
+        setBattle((b) => {
+            const next = !b;
+            try {
+                if (window.storage)
+                    window.storage.set("ti4:battle:v1", next ? "1" : "0");
+            }
+            catch (e) { }
+            return next;
+        });
+    }, []);
     const goHome = () => { setMenuOpen(false); setMode("home"); };
     const abandon = async () => {
         setMenuOpen(false);
@@ -3853,7 +4293,7 @@ function Extracomputer() {
     }
     else {
         body = (React.createElement(React.Fragment, null,
-            React.createElement(TopBar, { state: state, dispatch: dispatch, clock: clock, onUndo: doUndo, onRedo: doRedo, canUndo: canUndo, canRedo: canRedo, onMenu: () => setMenuOpen(true), onScores: () => setScoresOpen(true) }),
+            React.createElement(TopBar, { state: state, dispatch: dispatch, clock: clock, onUndo: doUndo, onRedo: doRedo, canUndo: canUndo, canRedo: canRedo, onMenu: () => setMenuOpen(true), onScores: () => setScoresOpen(true), battle: battle, onToggleBattle: toggleBattle }),
             React.createElement(VictoryBanner, { state: state, onEnd: () => dispatch({ type: "END_GAME" }) }),
             state.pausedAt && (React.createElement("div", { style: { padding: "9px 16px", textAlign: "center", background: "rgba(201,162,75,0.07)", borderBottom: `1px solid ${T.edge}`, flex: "none" } },
                 React.createElement("span", { style: { fontFamily: BODY, fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase", color: T.dim } }, "Paused \u2014 tap the clock to resume"))),
@@ -3867,7 +4307,7 @@ function Extracomputer() {
     }
     return (React.createElement("div", { className: "ti4-root", style: shell },
         React.createElement(GlobalStyle, null),
-        React.createElement(Galaxy, { moving: galaxyOn, intensity: mode === "game" && state.stage !== "setup" ? roundHeat(state.round) : 0, pulse: pulse, slow: !!state.pausedAt }),
+        React.createElement(Galaxy, { moving: galaxyOn, intensity: mode === "game" && state.stage !== "setup" ? roundHeat(state.round) : 0, pulse: pulse, slow: !!state.pausedAt, battle: battle && mode === "game" && state.stage === "playing" }),
         body,
         React.createElement(Toast, { message: toast })));
 }
