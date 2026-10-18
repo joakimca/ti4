@@ -47,5 +47,10 @@ const api = {
     const m = R.buttons(b => b.props['aria-label'] === 'Menu')[0];
     this.tap(m, 'menu');
   },
+  /* abandoning asks once before it acts */
+  abandon() {
+    this.tapText('Abandon and start over');
+    this.tapText('Yes, abandon');
+  },
 };
 module.exports = api;

@@ -15,6 +15,10 @@ vendor/           React 18 UMD, inlined into index.html at build time
 tools/build.js    src/app.jsx -> index.html
 tools/test.js     runs every scenario
 tools/scenarios/  the test suite
+tools/sigilfit.py proves every sigil fits inside its crest plate
+tools/snapshot.js dumps a battle frame as JSON
+tools/preview.py  draws that frame, to judge battle mode without a browser
+tools/preview_crest.py  draws all 30 crests as a contact sheet
 ```
 
 ## Build and test
@@ -22,7 +26,7 @@ tools/scenarios/  the test suite
 ```
 node tools/build.js           # regenerate index.html
 node tools/build.js --check   # fail if index.html is stale, write nothing
-node tools/test.js            # all scenarios (~101 assertions)
+node tools/test.js            # all scenarios (~112 assertions)
 node tools/test.js ring dial  # just those
 ```
 
@@ -73,6 +77,24 @@ Don't undo these without reading the reasoning.
   save, or the archive. Paced deliberately slowly — fighters drift at about
   8 px/s and a capital ship falls roughly once a minute. It reads as epic
   rather than stressful, which took a rewrite to get right.
+- **Capital fire is a travelling bolt, never a line joining both ships.** The
+  fleets sit on opposite sides, so a lit line between them spanned 70% of the
+  screen and carried ~360 fighters' worth of ink in one hard stroke, which
+  flattened everything else. It is now a short slug with a fading tail that
+  crosses the gap over about 1.4s and arrives as the hit lands: 13x less ink.
+- **Factions wear crests, not bare line art.** `Crest` sets the sigil in a hex
+  plate — the board's own tile shape, matching the app icon and the dial hub —
+  filled in the faction's house colour with a rim in the player's plastic, so
+  one badge says who and what. The turn state is a gold hex ring around it.
+  A glyph poking through the plate edge is invisible to a headless test, so
+  `tools/sigilfit.py` checks the fit geometrically and runs in the suite.
+  Plain `Sigil` is still right anywhere small or dense.
+- **Touch targets meet 44px.** This is a tablet handed around a table, often
+  by someone holding dice. `tools/scenarios/touch.js` holds the line. Where a
+  tight look matters, the control keeps its visual size and the hit area grows
+  around it — that is what the guidance is actually about.
+- **Abandoning a game asks first.** Everything else in the app is undoable;
+  that one is not, and it sat two taps from the board.
 - **Starting a new game archives whatever it replaces**, marked unfinished so
   it counts toward time at the table but credits nobody with a win.
 

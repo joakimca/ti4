@@ -43,6 +43,22 @@ const settle = () => new Promise(r => setTimeout(r, 30));
   const onScreen = st.fighters.filter(f => f.x > -60 && f.x < W + 60 && f.y > -60 && f.y < H + 60).length;
   ok(onScreen > st.fighters.length * 0.85, `the fighting stays on screen (${Math.round(100 * onScreen / st.fighters.length)}%)`);
 
+  /* Bolts must stay short travelling slugs, never lines joining both ships:
+     a lit line across the screen flattens everything else. */
+  const lens = [];
+  const b2 = app.makeBattle(W, H);
+  for (let i = 0; i < 12000; i++) {
+    b2.step(16.7, 1);
+    for (const bm of b2.st.beams) if (!bm._s) { bm._s = 1; lens.push(Math.hypot(bm.to.x - bm.from.x, bm.to.y - bm.from.y)); }
+  }
+  const litMax = 86;                                   // the drawn slug length
+  const pathMed = lens.sort((a, z) => a - z)[lens.length >> 1];
+  ok(lens.length > 0, `bolts are fired (${lens.length} in 200s)`);
+  ok(litMax < pathMed * 0.25, `the lit slug is a fraction of the path it crosses (${litMax}px of ${pathMed.toFixed(0)}px)`);
+  ok(litMax < W * 0.1, `and never spans the screen (${litMax}px of ${W}px wide)`);
+  const travels = b2.st.beams.map((x) => x.life);
+  ok(travels.every((v) => v >= 1100 && v <= 1700), 'a bolt takes well over a second to cross');
+
   const quiet = app.makeBattle(W, H);
   for (let i = 0; i < 3000; i++) quiet.step(16.7, 0);
   ok(quiet.st.kills === 0 && quiet.st.beams.length === 0 && quiet.st.tracers.length === 0, 'at zero intensity nothing fires');

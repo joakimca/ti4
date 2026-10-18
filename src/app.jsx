@@ -181,6 +181,88 @@ function Sigil({ id, size = 40, color = "currentColor", width = 5, style }) {
   );
 }
 
+/* ============================================================
+   CREST
+   The sigil set into a hex badge, in the board's own tile shape.
+   The fill is the faction's house colour, the rim is the player's
+   plastic, so a crest says who AND what at a glance. A plain Sigil
+   is still the right call anywhere small or dense; the crest is for
+   the places the eye actually lands.
+   ============================================================ */
+const HEX_PTS = (r, cx = 50, cy = 50) =>
+  [90, 150, 210, 270, 330, 30]
+    .map((a) => {
+      const t = (a * Math.PI) / 180;
+      return `${(cx + r * Math.cos(t)).toFixed(2)},${(cy + r * Math.sin(t)).toFixed(2)}`;
+    })
+    .join(" ");
+
+const CREST_PLATE = 40;   // plate circumradius, in the 0-100 viewBox
+const CREST_RING = 48;    // the state ring that sits outside it
+const CREST_SIGIL = 0.48; // sigil scale; tools/sigilfit.py proves it fits
+
+function Crest({ factionId, color, size = 56, state, dim, style }) {
+  const f = factionOf(factionId);
+  const house = (f && f.c) || "#2a3a52";
+  const rim = color || T.amber;
+  const gid = `crest-${factionId || "x"}`;
+  const plate = HEX_PTS(CREST_PLATE);
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      width={size}
+      height={size}
+      style={{ display: "block", flex: "none", opacity: dim ? 0.45 : 1, overflow: "visible", ...style }}
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id={gid} cx="50%" cy="32%" r="74%">
+          <stop offset="0%" stopColor={house} stopOpacity="0.95" />
+          <stop offset="56%" stopColor={house} stopOpacity="0.46" />
+          <stop offset="100%" stopColor="#05080f" stopOpacity="0.96" />
+        </radialGradient>
+      </defs>
+
+      {/* whose turn it is, in the same shape language as the plate */}
+      {state === "active" && (
+        <polygon
+          className="ti4-ring-pulse"
+          points={HEX_PTS(CREST_RING)}
+          fill="none" stroke={T.amber} strokeWidth="3" strokeLinejoin="round"
+        />
+      )}
+      {state === "next" && (
+        <polygon
+          points={HEX_PTS(CREST_RING)}
+          fill="none" stroke={T.amber} strokeWidth="2.5" strokeLinejoin="round"
+          strokeDasharray="7 6" opacity="0.7"
+        />
+      )}
+
+      <polygon points={plate} fill={`url(#${gid})`} />
+      {/* rim, in the player's plastic */}
+      <polygon points={plate} fill="none" stroke={rim} strokeWidth="3.5" strokeLinejoin="round" opacity="0.9" />
+      {/* a light catching the top edge, so the plate reads as material */}
+      <polyline
+        points={plate.split(" ").slice(0, 3).join(" ")}
+        fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.18"
+      />
+
+      <g
+        transform={`translate(50 50) scale(${CREST_SIGIL}) translate(-50 -50)`}
+        fill="none"
+        stroke={T.ice}
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.96"
+      >
+        {SIGILS[factionId] || <circle cx="50" cy="50" r="30" />}
+      </g>
+    </svg>
+  );
+}
+
 /* ---------- helpers ---------- */
 const uid = () => Math.random().toString(36).slice(2, 9);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -488,10 +570,13 @@ function makeBattle(W, H) {
           for (let k = 0; k < shots; k++) {
             const tgt = foes[(Math.random() * foes.length) | 0];
             const delay = k * rnd(500, 1000);            // a war sun's volley rolls out, lance by lance
-            const hitAt = t + delay + 800;
+            /* The bolt is a slug of light that crosses the gap; it arrives
+               exactly when the hit lands, so impact and flash line up. */
+            const travel = rnd(1100, 1700);
+            const hitAt = t + delay + travel;
             st.beams.push({
               from: c, to: tgt, ox: rnd(-10, 10), oy: rnd(-7, 7),
-              born: t + delay, life: rnd(2000, 3400), side: c.side, heavy: c.kind === "sun",
+              born: t + delay, life: travel, side: c.side, heavy: c.kind === "sun",
             });
             st.booms.push({
               x: tgt.x + rnd(-6, 6), y: tgt.y + rnd(-5, 5), born: hitAt,
@@ -637,20 +722,41 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
       const st = battleSim.st;
       const t = st.t;
 
-      /* lances between the lines: they swell, hold, and fade */
+      /* Bolts crossing between the lines. Drawn as a short travelling slug
+         with a fading tail, never as a line joining both ships: a lit line
+         across the whole screen is one hard geometric stroke worth hundreds
+         of fighters of ink, and it flattened everything else. */
       ctx.globalCompositeOperation = "lighter";
       for (const b of st.beams) {
         const e = (t - b.born) / b.life;
         if (e < 0 || e > 1) continue;
-        const env = Math.sin(Math.PI * e);
         const x1 = b.from.x, y1 = b.from.y, x2 = b.to.x + b.ox, y2 = b.to.y + b.oy;
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-        ctx.strokeStyle = b.side ? `rgba(255,170,110,${0.13 * env * bm})` : `rgba(150,205,255,${0.13 * env * bm})`;
-        ctx.lineWidth = b.heavy ? 5 : 3.5;
-        ctx.stroke();
-        ctx.strokeStyle = b.side ? `rgba(255,222,190,${0.48 * env * bm})` : `rgba(214,236,255,${0.48 * env * bm})`;
-        ctx.lineWidth = b.heavy ? 1.3 : 1;
-        ctx.stroke();
+        const dx = x2 - x1, dy = y2 - y1, m = Math.hypot(dx, dy) || 1;
+        const hx = x1 + dx * e, hy = y1 + dy * e;
+        const len = Math.min(b.heavy ? 86 : 58, m * 0.2);
+        const tx = hx - (dx / m) * len, ty = hy - (dy / m) * len;
+        /* quick to light, quick to go dark at impact */
+        const env = Math.min(1, e * 7) * Math.min(1, (1 - e) * 6) * bm;
+        if (env <= 0.01) continue;
+        const glow = b.side ? "255,170,110" : "150,205,255";
+        const core = b.side ? "255,226,196" : "216,238,255";
+        const g = ctx.createLinearGradient(tx, ty, hx, hy);
+        g.addColorStop(0, `rgba(${glow},0)`);
+        g.addColorStop(0.65, `rgba(${glow},${0.1 * env})`);
+        g.addColorStop(1, `rgba(${glow},${0.2 * env})`);
+        ctx.strokeStyle = g;
+        ctx.lineWidth = b.heavy ? 4.5 : 3;
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+
+        const gc = ctx.createLinearGradient(tx, ty, hx, hy);
+        gc.addColorStop(0, `rgba(${core},0)`);
+        gc.addColorStop(0.78, `rgba(${core},${0.26 * env})`);
+        gc.addColorStop(1, `rgba(${core},${0.6 * env})`);
+        ctx.strokeStyle = gc;
+        ctx.lineWidth = b.heavy ? 1.5 : 1;
+        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.lineCap = "butt";
       }
       ctx.globalCompositeOperation = "source-over";
 
@@ -1703,6 +1809,11 @@ function GlobalStyle() {
   50%      { box-shadow: 0 0 0 7px rgba(201,162,75,0); }
 }
 .ti4-breathe-soft { animation: ti4-breathe-soft 2.6s ease-out infinite; }
+@keyframes ti4-ring-pulse {
+  0%, 100% { opacity: 1; stroke-width: 3; }
+  50%      { opacity: 0.45; stroke-width: 2; }
+}
+.ti4-ring-pulse { animation: ti4-ring-pulse 2.4s ease-in-out infinite; }
 .ti4-rise { animation: ti4-rise 280ms ease-out both; }
 .ti4-toast { animation: ti4-toast 190ms ease-out both; }
 .ti4-pop { animation: ti4-pop 500ms cubic-bezier(.2,1.3,.4,1) both; }
@@ -1710,6 +1821,7 @@ function GlobalStyle() {
 @media (prefers-reduced-motion: reduce) {
   .ti4-breathe { animation: none; box-shadow: 0 0 0 1px ${T.amberHi}, 0 0 34px -6px rgba(201,162,75,0.5); }
   .ti4-breathe-soft { animation: none; box-shadow: 0 0 0 3px rgba(201,162,75,0.3); }
+  .ti4-ring-pulse { animation: none; }
   .ti4-rise, .ti4-toast, .ti4-pop { animation: none; }
 }
     `}</style>
@@ -1917,7 +2029,7 @@ function Stepper({ value, onChange, min = 0, max = 99, big }) {
         onClick={() => onChange(clamp(value + delta, min, max))}
         disabled={off}
         style={{
-          width: big ? 48 : 38, height: big ? 48 : 38, borderRadius: 8,
+          width: big ? 50 : 44, height: big ? 50 : 44, borderRadius: 8,
           border: `1px solid ${T.edge}`, background: "rgba(0,0,0,0.32)", color: T.amber,
           fontSize: big ? 24 : 19, lineHeight: 1, fontWeight: 500,
           opacity: off ? 0.26 : 1, display: "flex", alignItems: "center", justifyContent: "center",
@@ -2860,7 +2972,7 @@ function Draft({ onExit, onUseFactions }) {
             >
               {landed ? (
                 <>
-                  <Sigil id={landed.faction.id} size={40} color={T.amberHi} width={5.5} />
+                  <Crest factionId={landed.faction.id} color={T.amberHi} size={46} state="active" />
                   <div style={{ minWidth: 0 }}>
                     <Eyebrow style={{ color: T.amber, letterSpacing: "0.3em" }}>Drafted</Eyebrow>
                     <div
@@ -3082,7 +3194,7 @@ function Setup({ onStart, onExit, prefill }) {
                 key={n}
                 onClick={() => { setCount(n); if (speakerSeat >= n) setSpeakerSeat(0); }}
                 style={{
-                  width: 44, height: 40, borderRadius: 8, fontFamily: MONO, fontSize: 15, fontWeight: 600,
+                  width: 46, height: 44, borderRadius: 8, fontFamily: MONO, fontSize: 15, fontWeight: 600,
                   border: `1px solid ${count === n ? T.amber : T.edge}`,
                   background: count === n ? "rgba(201,162,75,0.14)" : "rgba(0,0,0,0.3)",
                   color: count === n ? T.amberHi : T.dim,
@@ -3126,7 +3238,7 @@ function Setup({ onStart, onExit, prefill }) {
                 </div>
 
                 <button onClick={() => setPickerFor(i)} style={{ display: "flex", alignItems: "center", gap: 13, width: "100%", textAlign: "left", padding: "4px 0 13px" }}>
-                  <Sigil id={s.factionId || "__"} size={42} color={c} width={5.5} />
+                  <Crest factionId={s.factionId} color={c} size={46} dim={!s.factionId} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, color: f ? T.ice : T.faint }}>
                       {f ? f.short : "Choose faction"}
@@ -3146,11 +3258,22 @@ function Setup({ onStart, onExit, prefill }) {
                         onClick={() => setSeat(i, { colorId: on ? null : col.id })}
                         title={col.name}
                         style={{
-                          width: 26, height: 26, borderRadius: 6, background: col.hex,
-                          opacity: taken ? 0.15 : on ? 1 : 0.5,
-                          border: on ? `2px solid ${T.ice}` : "2px solid transparent",
+                          width: 44, height: 44, padding: 0, borderRadius: 8,
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                          background: on ? "rgba(255,255,255,0.07)" : "transparent",
+                          border: `1px solid ${on ? T.edgeUp : "transparent"}`,
                         }}
-                      />
+                      >
+                        <span
+                          style={{
+                            width: 26, height: 26, borderRadius: 6, background: col.hex,
+                            opacity: taken ? 0.15 : on ? 1 : 0.55,
+                            border: on ? `2px solid ${T.ice}` : "2px solid transparent",
+                            boxShadow: on ? `0 0 12px -2px ${col.hex}` : "none",
+                            transition: "opacity 160ms, box-shadow 160ms",
+                          }}
+                        />
+                      </button>
                     );
                   })}
                 </div>
@@ -3273,7 +3396,7 @@ function IconBtn({ glyph, onClick, disabled, label, strong }) {
       title={label}
       aria-label={label}
       style={{
-        width: 42, height: 40, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
+        width: 44, height: 44, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
         border: `1px solid ${!disabled && strong ? T.edgeUp : T.edge}`,
         background: !disabled && strong ? "rgba(201,162,75,0.12)" : "rgba(0,0,0,0.3)",
         color: disabled ? T.faint : strong ? T.amberHi : T.dim,
@@ -3673,19 +3796,17 @@ function ActionPhase({ state, dispatch, clock }) {
                 }}
               >
                 <div
-                  className={isActive ? "ti4-breathe-soft" : undefined}
                   style={{
-                    position: "relative", width: 58, height: 58, borderRadius: "50%",
+                    position: "relative", width: 58, height: 58,
                     display: "flex", alignItems: "center", justifyContent: "center",
-                    background: isActive ? "rgba(201,162,75,0.16)" : isNext ? "rgba(201,162,75,0.05)" : "rgba(6,10,19,0.8)",
-                    border: isActive
-                      ? `2px solid ${T.amber}`
-                      : isNext
-                        ? "2px dashed rgba(201,162,75,0.55)"
-                        : `1px solid ${T.edge}`,
                   }}
                 >
-                  <Sigil id={p.factionId} size={31} color={c} width={6} />
+                  <Crest
+                    factionId={p.factionId}
+                    color={c}
+                    size={58}
+                    state={isActive ? "active" : isNext ? "next" : null}
+                  />
                   <div
                     style={{
                       position: "absolute", bottom: -7, right: -9, minWidth: 25, height: 25, padding: "0 6px",
@@ -3790,7 +3911,7 @@ function ActionPhase({ state, dispatch, clock }) {
               }}
             >
               <div style={{ display: "flex", justifyContent: "center", marginBottom: card.sigil > 50 ? 10 : 6 }}>
-                <Sigil id={livePlayer.factionId} size={card.sigil} color={colorOf(livePlayer.colorId).hex} width={5} />
+                <Crest factionId={livePlayer.factionId} color={colorOf(livePlayer.colorId).hex} size={card.sigil} state="active" />
               </div>
               <div style={{ fontFamily: DISPLAY, fontSize: card.sigil > 50 ? 20 : 17, fontWeight: 700, color: T.ice, letterSpacing: "0.03em" }}>
                 {livePlayer.name}
@@ -3838,7 +3959,7 @@ function ActionPhase({ state, dispatch, clock }) {
               background: slow ? "rgba(217,122,106,0.10)" : "rgba(201,162,75,0.10)",
             }}
           >
-            <Sigil id={livePlayer.factionId} size={card.sigil} color={colorOf(livePlayer.colorId).hex} width={6} />
+            <Crest factionId={livePlayer.factionId} color={colorOf(livePlayer.colorId).hex} size={card.sigil} state="active" />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontFamily: DISPLAY, fontSize: 16, fontWeight: 700, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {livePlayer.name}
@@ -4330,7 +4451,7 @@ function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
         <div style={{ textAlign: "center", marginBottom: 28 }}>
           <Eyebrow style={{ letterSpacing: "0.42em", color: T.amber }}>The imperium has a new throne</Eyebrow>
           <div style={{ display: "flex", justifyContent: "center", margin: "22px 0 14px" }}>
-            <Sigil id={winner.factionId} size={88} color={colorOf(winner.colorId).hex} width={4.5} />
+            <Crest factionId={winner.factionId} color={colorOf(winner.colorId).hex} size={96} state="active" />
           </div>
           <GoldTitle size={30}>{winner.name}</GoldTitle>
           <div style={{ fontFamily: BODY, fontSize: 13, color: T.dim, marginTop: 8 }}>
@@ -4406,6 +4527,9 @@ function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
    ============================================================ */
 function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHome, depth }) {
   const [tab, setTab] = useState("game");
+  /* abandoning cannot be undone, so it asks once */
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
+  useEffect(() => { if (!open) setConfirmAbandon(false); }, [open]);
   const tabs = [
     { id: "game", label: "Game" },
     { id: "options", label: "Options" },
@@ -4456,10 +4580,21 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Btn onClick={onHome}>Menu, keep the game</Btn>
             <Btn tone="danger" onClick={onEndGame}>End game and record it</Btn>
-            <Btn tone="danger" onClick={onNewGame}>Abandon and start over</Btn>
+            {confirmAbandon ? (
+              <>
+                <Btn tone="danger" onClick={() => { setConfirmAbandon(false); onNewGame(); }}>
+                  Yes, abandon round {state.round}
+                </Btn>
+                <Btn tone="ghost" onClick={() => setConfirmAbandon(false)}>Keep playing</Btn>
+              </>
+            ) : (
+              <Btn tone="danger" onClick={() => setConfirmAbandon(true)}>Abandon and start over</Btn>
+            )}
           </div>
-          <div style={{ fontFamily: BODY, fontSize: 11.5, color: T.faint, marginTop: 10, lineHeight: 1.5 }}>
-            Both routes file the game in the archive. Abandoning marks it unfinished, so it still counts toward time at the table but credits nobody with the win.
+          <div style={{ fontFamily: BODY, fontSize: 11.5, color: confirmAbandon ? T.danger : T.faint, marginTop: 10, lineHeight: 1.5 }}>
+            {confirmAbandon
+              ? "This ends the game in progress and cannot be undone. It is filed in the archive as unfinished first."
+              : "Both routes file the game in the archive. Abandoning marks it unfinished, so it still counts toward time at the table but credits nobody with the win."}
           </div>
         </div>
       )}

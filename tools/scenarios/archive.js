@@ -14,6 +14,14 @@ const settle = () => new Promise(r => setTimeout(r, 60));
 
   A.menu();
   A.tapText('Abandon and start over');
+  ok(!!R.button('Yes, abandon'), 'abandoning asks before it acts, since it cannot be undone');
+  ok(!!R.button('Keep playing'), 'and offers a way out');
+  A.tapText('Keep playing');
+  ok(!R.button('Yes, abandon'), 'backing out leaves the game alone');
+  await settle();
+  ok(readArchive().length === 0, 'and nothing was filed');
+
+  A.abandon();
   await settle();
   let arch = readArchive();
   ok(arch.length === 1, `the abandoned game was archived (${arch.length})`);
@@ -44,7 +52,7 @@ const settle = () => new Promise(r => setTimeout(r, 60));
   A.tapText('Randomise');
   A.tapText('Begin round 1');
   A.menu();
-  A.tapText('Abandon and start over');
+  A.abandon();
   await settle();
   ok(readArchive().length === before, 'an untouched game is not archived');
   process.exit(fails ? 1 : 0);

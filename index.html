@@ -639,6 +639,42 @@ function Sigil({ id, size = 40, color = "currentColor", width = 5, style }) {
     return (React.createElement("svg", { viewBox: "0 0 100 100", width: size, height: size, style: { display: "block", flex: "none", ...style }, "aria-hidden": "true" },
         React.createElement("g", { fill: "none", stroke: color, strokeWidth: width, strokeLinecap: "round", strokeLinejoin: "round" }, glyph || React.createElement("circle", { cx: "50", cy: "50", r: "30" }))));
 }
+/* ============================================================
+   CREST
+   The sigil set into a hex badge, in the board's own tile shape.
+   The fill is the faction's house colour, the rim is the player's
+   plastic, so a crest says who AND what at a glance. A plain Sigil
+   is still the right call anywhere small or dense; the crest is for
+   the places the eye actually lands.
+   ============================================================ */
+const HEX_PTS = (r, cx = 50, cy = 50) => [90, 150, 210, 270, 330, 30]
+    .map((a) => {
+    const t = (a * Math.PI) / 180;
+    return `${(cx + r * Math.cos(t)).toFixed(2)},${(cy + r * Math.sin(t)).toFixed(2)}`;
+})
+    .join(" ");
+const CREST_PLATE = 40; // plate circumradius, in the 0-100 viewBox
+const CREST_RING = 48; // the state ring that sits outside it
+const CREST_SIGIL = 0.48; // sigil scale; tools/sigilfit.py proves it fits
+function Crest({ factionId, color, size = 56, state, dim, style }) {
+    const f = factionOf(factionId);
+    const house = (f && f.c) || "#2a3a52";
+    const rim = color || T.amber;
+    const gid = `crest-${factionId || "x"}`;
+    const plate = HEX_PTS(CREST_PLATE);
+    return (React.createElement("svg", { viewBox: "0 0 100 100", width: size, height: size, style: { display: "block", flex: "none", opacity: dim ? 0.45 : 1, overflow: "visible", ...style }, "aria-hidden": "true" },
+        React.createElement("defs", null,
+            React.createElement("radialGradient", { id: gid, cx: "50%", cy: "32%", r: "74%" },
+                React.createElement("stop", { offset: "0%", stopColor: house, stopOpacity: "0.95" }),
+                React.createElement("stop", { offset: "56%", stopColor: house, stopOpacity: "0.46" }),
+                React.createElement("stop", { offset: "100%", stopColor: "#05080f", stopOpacity: "0.96" }))),
+        state === "active" && (React.createElement("polygon", { className: "ti4-ring-pulse", points: HEX_PTS(CREST_RING), fill: "none", stroke: T.amber, strokeWidth: "3", strokeLinejoin: "round" })),
+        state === "next" && (React.createElement("polygon", { points: HEX_PTS(CREST_RING), fill: "none", stroke: T.amber, strokeWidth: "2.5", strokeLinejoin: "round", strokeDasharray: "7 6", opacity: "0.7" })),
+        React.createElement("polygon", { points: plate, fill: `url(#${gid})` }),
+        React.createElement("polygon", { points: plate, fill: "none", stroke: rim, strokeWidth: "3.5", strokeLinejoin: "round", opacity: "0.9" }),
+        React.createElement("polyline", { points: plate.split(" ").slice(0, 3).join(" "), fill: "none", stroke: "#ffffff", strokeWidth: "1.8", strokeLinecap: "round", opacity: "0.18" }),
+        React.createElement("g", { transform: `translate(50 50) scale(${CREST_SIGIL}) translate(-50 -50)`, fill: "none", stroke: T.ice, strokeWidth: "8", strokeLinecap: "round", strokeLinejoin: "round", opacity: "0.96" }, SIGILS[factionId] || React.createElement("circle", { cx: "50", cy: "50", r: "30" }))));
+}
 /* ---------- helpers ---------- */
 const uid = () => Math.random().toString(36).slice(2, 9);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -943,10 +979,13 @@ function makeBattle(W, H) {
                     for (let k = 0; k < shots; k++) {
                         const tgt = foes[(Math.random() * foes.length) | 0];
                         const delay = k * rnd(500, 1000); // a war sun's volley rolls out, lance by lance
-                        const hitAt = t + delay + 800;
+                        /* The bolt is a slug of light that crosses the gap; it arrives
+                           exactly when the hit lands, so impact and flash line up. */
+                        const travel = rnd(1100, 1700);
+                        const hitAt = t + delay + travel;
                         st.beams.push({
                             from: c, to: tgt, ox: rnd(-10, 10), oy: rnd(-7, 7),
-                            born: t + delay, life: rnd(2000, 3400), side: c.side, heavy: c.kind === "sun",
+                            born: t + delay, life: travel, side: c.side, heavy: c.kind === "sun",
                         });
                         st.booms.push({
                             x: tgt.x + rnd(-6, 6), y: tgt.y + rnd(-5, 5), born: hitAt,
@@ -1106,23 +1145,48 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
         function drawBattle(bm) {
             const st = battleSim.st;
             const t = st.t;
-            /* lances between the lines: they swell, hold, and fade */
+            /* Bolts crossing between the lines. Drawn as a short travelling slug
+               with a fading tail, never as a line joining both ships: a lit line
+               across the whole screen is one hard geometric stroke worth hundreds
+               of fighters of ink, and it flattened everything else. */
             ctx.globalCompositeOperation = "lighter";
             for (const b of st.beams) {
                 const e = (t - b.born) / b.life;
                 if (e < 0 || e > 1)
                     continue;
-                const env = Math.sin(Math.PI * e);
                 const x1 = b.from.x, y1 = b.from.y, x2 = b.to.x + b.ox, y2 = b.to.y + b.oy;
+                const dx = x2 - x1, dy = y2 - y1, m = Math.hypot(dx, dy) || 1;
+                const hx = x1 + dx * e, hy = y1 + dy * e;
+                const len = Math.min(b.heavy ? 86 : 58, m * 0.2);
+                const tx = hx - (dx / m) * len, ty = hy - (dy / m) * len;
+                /* quick to light, quick to go dark at impact */
+                const env = Math.min(1, e * 7) * Math.min(1, (1 - e) * 6) * bm;
+                if (env <= 0.01)
+                    continue;
+                const glow = b.side ? "255,170,110" : "150,205,255";
+                const core = b.side ? "255,226,196" : "216,238,255";
+                const g = ctx.createLinearGradient(tx, ty, hx, hy);
+                g.addColorStop(0, `rgba(${glow},0)`);
+                g.addColorStop(0.65, `rgba(${glow},${0.1 * env})`);
+                g.addColorStop(1, `rgba(${glow},${0.2 * env})`);
+                ctx.strokeStyle = g;
+                ctx.lineWidth = b.heavy ? 4.5 : 3;
+                ctx.lineCap = "round";
                 ctx.beginPath();
-                ctx.moveTo(x1, y1);
-                ctx.lineTo(x2, y2);
-                ctx.strokeStyle = b.side ? `rgba(255,170,110,${0.13 * env * bm})` : `rgba(150,205,255,${0.13 * env * bm})`;
-                ctx.lineWidth = b.heavy ? 5 : 3.5;
+                ctx.moveTo(tx, ty);
+                ctx.lineTo(hx, hy);
                 ctx.stroke();
-                ctx.strokeStyle = b.side ? `rgba(255,222,190,${0.48 * env * bm})` : `rgba(214,236,255,${0.48 * env * bm})`;
-                ctx.lineWidth = b.heavy ? 1.3 : 1;
+                const gc = ctx.createLinearGradient(tx, ty, hx, hy);
+                gc.addColorStop(0, `rgba(${core},0)`);
+                gc.addColorStop(0.78, `rgba(${core},${0.26 * env})`);
+                gc.addColorStop(1, `rgba(${core},${0.6 * env})`);
+                ctx.strokeStyle = gc;
+                ctx.lineWidth = b.heavy ? 1.5 : 1;
+                ctx.beginPath();
+                ctx.moveTo(tx, ty);
+                ctx.lineTo(hx, hy);
                 ctx.stroke();
+                ctx.lineCap = "butt";
             }
             ctx.globalCompositeOperation = "source-over";
             for (const c of st.caps)
@@ -2168,6 +2232,11 @@ function GlobalStyle() {
   50%      { box-shadow: 0 0 0 7px rgba(201,162,75,0); }
 }
 .ti4-breathe-soft { animation: ti4-breathe-soft 2.6s ease-out infinite; }
+@keyframes ti4-ring-pulse {
+  0%, 100% { opacity: 1; stroke-width: 3; }
+  50%      { opacity: 0.45; stroke-width: 2; }
+}
+.ti4-ring-pulse { animation: ti4-ring-pulse 2.4s ease-in-out infinite; }
 .ti4-rise { animation: ti4-rise 280ms ease-out both; }
 .ti4-toast { animation: ti4-toast 190ms ease-out both; }
 .ti4-pop { animation: ti4-pop 500ms cubic-bezier(.2,1.3,.4,1) both; }
@@ -2175,6 +2244,7 @@ function GlobalStyle() {
 @media (prefers-reduced-motion: reduce) {
   .ti4-breathe { animation: none; box-shadow: 0 0 0 1px ${T.amberHi}, 0 0 34px -6px rgba(201,162,75,0.5); }
   .ti4-breathe-soft { animation: none; box-shadow: 0 0 0 3px rgba(201,162,75,0.3); }
+  .ti4-ring-pulse { animation: none; }
   .ti4-rise, .ti4-toast, .ti4-pop { animation: none; }
 }
     `));
@@ -2332,7 +2402,7 @@ function Stepper({ value, onChange, min = 0, max = 99, big }) {
     const btn = (label, delta) => {
         const off = delta < 0 ? value <= min : value >= max;
         return (React.createElement("button", { onClick: () => onChange(clamp(value + delta, min, max)), disabled: off, style: {
-                width: big ? 48 : 38, height: big ? 48 : 38, borderRadius: 8,
+                width: big ? 50 : 44, height: big ? 50 : 44, borderRadius: 8,
                 border: `1px solid ${T.edge}`, background: "rgba(0,0,0,0.32)", color: T.amber,
                 fontSize: big ? 24 : 19, lineHeight: 1, fontWeight: 500,
                 opacity: off ? 0.26 : 1, display: "flex", alignItems: "center", justifyContent: "center",
@@ -3026,7 +3096,7 @@ function Draft({ onExit, onUseFactions }) {
                         transition: "background 260ms, border-color 260ms",
                     } },
                     React.createElement("div", { key: landed ? landed.faction.id : `r${round}-${engine.ti}`, className: "ti4-pop", style: { display: "flex", alignItems: "center", gap: 14, textAlign: "left", minWidth: 0 } }, landed ? (React.createElement(React.Fragment, null,
-                        React.createElement(Sigil, { id: landed.faction.id, size: 40, color: T.amberHi, width: 5.5 }),
+                        React.createElement(Crest, { factionId: landed.faction.id, color: T.amberHi, size: 46, state: "active" }),
                         React.createElement("div", { style: { minWidth: 0 } },
                             React.createElement(Eyebrow, { style: { color: T.amber, letterSpacing: "0.3em" } }, "Drafted"),
                             React.createElement("div", { style: {
@@ -3154,7 +3224,7 @@ function Setup({ onStart, onExit, prefill }) {
                 React.createElement(Eyebrow, null, "Players"),
                 React.createElement("div", { style: { display: "flex", gap: 6 } }, [3, 4, 5, 6, 7, 8].map((n) => (React.createElement("button", { key: n, onClick: () => { setCount(n); if (speakerSeat >= n)
                         setSpeakerSeat(0); }, style: {
-                        width: 44, height: 40, borderRadius: 8, fontFamily: MONO, fontSize: 15, fontWeight: 600,
+                        width: 46, height: 44, borderRadius: 8, fontFamily: MONO, fontSize: 15, fontWeight: 600,
                         border: `1px solid ${count === n ? T.amber : T.edge}`,
                         background: count === n ? "rgba(201,162,75,0.14)" : "rgba(0,0,0,0.3)",
                         color: count === n ? T.amberHi : T.dim,
@@ -3181,7 +3251,7 @@ function Setup({ onStart, onExit, prefill }) {
                                 background: isSpeaker ? "rgba(201,162,75,0.14)" : "transparent",
                             } }, "Speaker")),
                     React.createElement("button", { onClick: () => setPickerFor(i), style: { display: "flex", alignItems: "center", gap: 13, width: "100%", textAlign: "left", padding: "4px 0 13px" } },
-                        React.createElement(Sigil, { id: s.factionId || "__", size: 42, color: c, width: 5.5 }),
+                        React.createElement(Crest, { factionId: s.factionId, color: c, size: 46, dim: !s.factionId }),
                         React.createElement("div", { style: { minWidth: 0 } },
                             React.createElement("div", { style: { fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, color: f ? T.ice : T.faint } }, f ? f.short : "Choose faction"),
                             f && React.createElement("div", { style: { fontFamily: BODY, fontSize: 10.5, color: T.faint } }, f.name))),
@@ -3189,10 +3259,18 @@ function Setup({ onStart, onExit, prefill }) {
                         const taken = usedColors.includes(col.id) && s.colorId !== col.id;
                         const on = s.colorId === col.id;
                         return (React.createElement("button", { key: col.id, disabled: taken, onClick: () => setSeat(i, { colorId: on ? null : col.id }), title: col.name, style: {
-                                width: 26, height: 26, borderRadius: 6, background: col.hex,
-                                opacity: taken ? 0.15 : on ? 1 : 0.5,
-                                border: on ? `2px solid ${T.ice}` : "2px solid transparent",
-                            } }));
+                                width: 44, height: 44, padding: 0, borderRadius: 8,
+                                display: "flex", alignItems: "center", justifyContent: "center",
+                                background: on ? "rgba(255,255,255,0.07)" : "transparent",
+                                border: `1px solid ${on ? T.edgeUp : "transparent"}`,
+                            } },
+                            React.createElement("span", { style: {
+                                    width: 26, height: 26, borderRadius: 6, background: col.hex,
+                                    opacity: taken ? 0.15 : on ? 1 : 0.55,
+                                    border: on ? `2px solid ${T.ice}` : "2px solid transparent",
+                                    boxShadow: on ? `0 0 12px -2px ${col.hex}` : "none",
+                                    transition: "opacity 160ms, box-shadow 160ms",
+                                } })));
                     })),
                     React.createElement("input", { value: s.name, onChange: (e) => setSeat(i, { name: e.target.value }), placeholder: "Player name (optional)", style: {
                             marginTop: 13, width: "100%", background: "rgba(0,0,0,0.36)", border: `1px solid ${T.edge}`,
@@ -3247,7 +3325,7 @@ function Setup({ onStart, onExit, prefill }) {
 const PHASE_LABEL = { strategy: "Strategy", action: "Action", status: "Status", agenda: "Agenda" };
 function IconBtn({ glyph, onClick, disabled, label, strong }) {
     return (React.createElement("button", { onClick: disabled ? undefined : onClick, disabled: disabled, title: label, "aria-label": label, style: {
-            width: 42, height: 40, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
+            width: 44, height: 44, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
             border: `1px solid ${!disabled && strong ? T.edgeUp : T.edge}`,
             background: !disabled && strong ? "rgba(201,162,75,0.12)" : "rgba(0,0,0,0.3)",
             color: disabled ? T.faint : strong ? T.amberHi : T.dim,
@@ -3516,17 +3594,11 @@ function ActionPhase({ state, dispatch, clock }) {
                                 opacity: p.passed ? 0.36 : 1, width: CHIP_W,
                                 zIndex: isActive ? 3 : isNext ? 2 : 1,
                             } },
-                            React.createElement("div", { className: isActive ? "ti4-breathe-soft" : undefined, style: {
-                                    position: "relative", width: 58, height: 58, borderRadius: "50%",
+                            React.createElement("div", { style: {
+                                    position: "relative", width: 58, height: 58,
                                     display: "flex", alignItems: "center", justifyContent: "center",
-                                    background: isActive ? "rgba(201,162,75,0.16)" : isNext ? "rgba(201,162,75,0.05)" : "rgba(6,10,19,0.8)",
-                                    border: isActive
-                                        ? `2px solid ${T.amber}`
-                                        : isNext
-                                            ? "2px dashed rgba(201,162,75,0.55)"
-                                            : `1px solid ${T.edge}`,
                                 } },
-                                React.createElement(Sigil, { id: p.factionId, size: 31, color: c, width: 6 }),
+                                React.createElement(Crest, { factionId: p.factionId, color: c, size: 58, state: isActive ? "active" : isNext ? "next" : null }),
                                 React.createElement("div", { style: {
                                         position: "absolute", bottom: -7, right: -9, minWidth: 25, height: 25, padding: "0 6px",
                                         borderRadius: 99,
@@ -3584,7 +3656,7 @@ function ActionPhase({ state, dispatch, clock }) {
                         boxShadow: slow ? "0 0 38px -8px rgba(217,122,106,0.65)" : undefined,
                     } },
                     React.createElement("div", { style: { display: "flex", justifyContent: "center", marginBottom: card.sigil > 50 ? 10 : 6 } },
-                        React.createElement(Sigil, { id: livePlayer.factionId, size: card.sigil, color: colorOf(livePlayer.colorId).hex, width: 5 })),
+                        React.createElement(Crest, { factionId: livePlayer.factionId, color: colorOf(livePlayer.colorId).hex, size: card.sigil, state: "active" })),
                     React.createElement("div", { style: { fontFamily: DISPLAY, fontSize: card.sigil > 50 ? 20 : 17, fontWeight: 700, color: T.ice, letterSpacing: "0.03em" } }, livePlayer.name),
                     card.faction && (React.createElement("div", { style: { fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.18em", textTransform: "uppercase", color: T.faint, marginTop: 6 } }, (_a = factionOf(livePlayer.factionId)) === null || _a === void 0 ? void 0 : _a.name)),
                     state.options.turnTimers && (React.createElement(React.Fragment, null,
@@ -3600,7 +3672,7 @@ function ActionPhase({ state, dispatch, clock }) {
                 border: `1px solid ${slow ? T.danger : T.amber}`,
                 background: slow ? "rgba(217,122,106,0.10)" : "rgba(201,162,75,0.10)",
             } },
-            React.createElement(Sigil, { id: livePlayer.factionId, size: card.sigil, color: colorOf(livePlayer.colorId).hex, width: 6 }),
+            React.createElement(Crest, { factionId: livePlayer.factionId, color: colorOf(livePlayer.colorId).hex, size: card.sigil, state: "active" }),
             React.createElement("div", { style: { flex: 1, minWidth: 0 } },
                 React.createElement("div", { style: { fontFamily: DISPLAY, fontSize: 16, fontWeight: 700, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, livePlayer.name),
                 React.createElement("div", { style: { fontFamily: BODY, fontSize: 9.5, letterSpacing: "0.18em", textTransform: "uppercase", color: T.faint } }, (_b = factionOf(livePlayer.factionId)) === null || _b === void 0 ? void 0 :
@@ -3882,7 +3954,7 @@ function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
             React.createElement("div", { style: { textAlign: "center", marginBottom: 28 } },
                 React.createElement(Eyebrow, { style: { letterSpacing: "0.42em", color: T.amber } }, "The imperium has a new throne"),
                 React.createElement("div", { style: { display: "flex", justifyContent: "center", margin: "22px 0 14px" } },
-                    React.createElement(Sigil, { id: winner.factionId, size: 88, color: colorOf(winner.colorId).hex, width: 4.5 })),
+                    React.createElement(Crest, { factionId: winner.factionId, color: colorOf(winner.colorId).hex, size: 96, state: "active" })),
                 React.createElement(GoldTitle, { size: 30 }, winner.name),
                 React.createElement("div", { style: { fontFamily: BODY, fontSize: 13, color: T.dim, marginTop: 8 } }, (_a = factionOf(winner.factionId)) === null || _a === void 0 ? void 0 :
                     _a.name,
@@ -3931,6 +4003,10 @@ function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
    ============================================================ */
 function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHome, depth }) {
     const [tab, setTab] = useState("game");
+    /* abandoning cannot be undone, so it asks once */
+    const [confirmAbandon, setConfirmAbandon] = useState(false);
+    useEffect(() => { if (!open)
+        setConfirmAbandon(false); }, [open]);
     const tabs = [
         { id: "game", label: "Game" },
         { id: "options", label: "Options" },
@@ -3963,8 +4039,14 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
             React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
                 React.createElement(Btn, { onClick: onHome }, "Menu, keep the game"),
                 React.createElement(Btn, { tone: "danger", onClick: onEndGame }, "End game and record it"),
-                React.createElement(Btn, { tone: "danger", onClick: onNewGame }, "Abandon and start over")),
-            React.createElement("div", { style: { fontFamily: BODY, fontSize: 11.5, color: T.faint, marginTop: 10, lineHeight: 1.5 } }, "Both routes file the game in the archive. Abandoning marks it unfinished, so it still counts toward time at the table but credits nobody with the win."))),
+                confirmAbandon ? (React.createElement(React.Fragment, null,
+                    React.createElement(Btn, { tone: "danger", onClick: () => { setConfirmAbandon(false); onNewGame(); } },
+                        "Yes, abandon round ",
+                        state.round),
+                    React.createElement(Btn, { tone: "ghost", onClick: () => setConfirmAbandon(false) }, "Keep playing"))) : (React.createElement(Btn, { tone: "danger", onClick: () => setConfirmAbandon(true) }, "Abandon and start over"))),
+            React.createElement("div", { style: { fontFamily: BODY, fontSize: 11.5, color: confirmAbandon ? T.danger : T.faint, marginTop: 10, lineHeight: 1.5 } }, confirmAbandon
+                ? "This ends the game in progress and cannot be undone. It is filed in the archive as unfinished first."
+                : "Both routes file the game in the archive. Abandoning marks it unfinished, so it still counts toward time at the table but credits nobody with the win."))),
         tab === "options" && (React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 18 } },
             React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 } },
                 React.createElement("div", null,
