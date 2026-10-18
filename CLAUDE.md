@@ -113,6 +113,28 @@ Don't undo these without reading the reasoning.
   Both `sigilfit.py` and `preview_crest.py` parse the SIGILS block by regex,
   so they assert the faction count — a format change used to leave them
   silently matching nothing and passing.
+- **Seven sigils are traced from source art, not drawn.** Mahact, Yin, Muaat,
+  Hacan, Argent, Nekro and Deepwrought were redrawn by hand four times and kept
+  missing; tracing the reference silhouette got there in one pass. The method,
+  if more ever need it:
+  - Threshold to a mask, `cv2.findContours` with `RETR_CCOMP` so holes come
+    back as a second level, `approxPolyDP` to simplify, fit to the viewBox.
+  - **Discard any contour touching the crop edge.** A screenshot's own border
+    traces as a full-box rectangle, and under even-odd a rectangle around
+    everything inverts the lot. That was a white frame on half the set, and it
+    also skewed the auto-fit so the real glyph came out small.
+  - A transparent PNG beats a bigger screenshot. The alpha channel *is* the
+    silhouette, so there is nothing to threshold and no background to bleed in.
+  - Internal structure is usually a colour boundary, not a shape one. k-means
+    on the glyph's own pixels separates it where luminance cannot — Saar's
+    green arms and purple ground are the same brightness. Where even that
+    fails, trace the outline and author the internals over it (Muaat's comma).
+  - Contours come back as polygons, which look faceted on anything organic.
+    Catmull-Rom through the traced points, emitted as cubics, rounds them off
+    without moving a point.
+  Crimson Rebellion, Last Bastion and Empyrean are still weak and still
+  hand-drawn. The first two want source art; Empyrean is three colours stacked
+  in one silhouette and tracing made it worse, so it needs drawing properly.
 - **Touch targets meet 44px.** This is a tablet handed around a table, often
   by someone holding dice. `tools/scenarios/touch.js` holds the line. Where a
   tight look matters, the control keeps its visual size and the hit area grows
