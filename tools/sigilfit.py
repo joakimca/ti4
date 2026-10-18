@@ -12,9 +12,10 @@ import re
 import sys
 
 SRC = "src/app.jsx"
-SCALE = 0.48     # Crest: translate(50 50) scale(SCALE) translate(-50 -50)
-STROKE = 8       # Crest sigil strokeWidth
+SCALE = 0.56     # Crest: translate(50 50) scale(SCALE) translate(-50 -50)
+STROKE = 0       # sigils are filled silhouettes; nothing extends past the path
 HEXR = 40       # Crest plate circumradius
+COUNT = 30      # every faction has one, and a parse that finds fewer is a bug
 
 
 def arc_points(x0, y0, rx, ry, rot_deg, large, sweep, x1, y1, n=28):
@@ -169,7 +170,10 @@ def inside_hex(px, py, r):
 def main():
     src = open(SRC, encoding="utf-8").read()
     blk = src[src.index("const SIGILS = {"):src.index("function Sigil(")]
-    entries = re.findall(r"\n  ([a-z0-9]+):\s*<>(.*?)</>,", blk, re.S)
+    entries = re.findall(r"\n  ([a-z0-9]+):\s*(<path\b[^\n]*?/>),", blk)
+    if len(entries) != COUNT:
+        print(f"parsed {len(entries)} sigils, expected {COUNT} -- the SIGILS format changed")
+        sys.exit(1)
     half = STROKE * SCALE / 2
     rows = []
     for fid, body in entries:

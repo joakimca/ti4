@@ -137,44 +137,49 @@ const AGENDA_STEP_COUNT = AGENDA_SECTIONS.reduce((n, s) => n + s.steps.length, 0
 
 /* ---------- original faction sigils ----------
    Abstract marks drawn for this app. Not FFG artwork. */
+/* Faction sigils. One path each, filled with the even-odd rule, so a nested
+   subpath cuts a hole and a third one inside it fills back in. They must be
+   one <path>: even-odd works within a path, not across sibling elements. */
 const SIGILS = {
-  arborec: <><path d="M50 90V26" /><path d="M50 54 28 34" /><path d="M50 54 72 34" /><path d="M50 72 32 56" /><path d="M50 72 68 56" /><path d="M50 34 38 18" /><path d="M50 34 62 18" /></>,
-  argent: <><path d="M20 44 50 20 80 44" /><path d="M20 62 50 38 80 62" /><path d="M20 80 50 56 80 80" /></>,
-  letnev: <><path d="M24 18h52v32L50 86 24 50Z" /><path d="M50 34v30" /></>,
-  saar: <><path d="M50 14 78 30v34L50 86 22 64V30Z" /><circle cx="42" cy="44" r="5" /><circle cx="60" cy="60" r="7" /></>,
-  keleres: <><circle cx="50" cy="36" r="18" /><circle cx="34" cy="62" r="18" /><circle cx="66" cy="62" r="18" /></>,
-  muaat: <><path d="M50 12c16 20 24 30 24 44a24 24 0 0 1-48 0c0-14 8-24 24-44Z" /><path d="M50 46c7 10 10 14 10 20a10 10 0 0 1-20 0c0-6 3-10 10-20Z" /></>,
-  hacan: <><path d="M16 74h68" /><path d="M16 74 24 30l16 18 10-30 10 30 16-18 8 44Z" /><circle cx="50" cy="12" r="6" /></>,
-  empyrean: <><path d="M66 18a36 36 0 1 0 0 64 30 30 0 0 1 0-64Z" /><circle cx="70" cy="50" r="7" /></>,
-  sol: <><circle cx="50" cy="50" r="16" /><path d="M50 6v16" /><path d="M50 78v16" /><path d="M6 50h16" /><path d="M78 50h16" /><path d="m19 19 11 11" /><path d="m70 70 11 11" /><path d="m81 19-11 11" /><path d="m30 70-11 11" /></>,
-  creuss: <><path d="M50 22a28 28 0 1 1-24 42" /><path d="M50 38a14 14 0 1 0 12 21" /><circle cx="50" cy="50" r="4" /></>,
-  l1z1x: <><path d="M50 12 84 31v38L50 88 16 69V31Z" /><rect x="36" y="36" width="28" height="28" /><path d="M50 36V12" /></>,
-  mahact: <><path d="M32 88c0-22 36-22 36-44S38 22 38 12" /><path d="M68 88c0-22-36-22-36-44" /><circle cx="38" cy="12" r="5" /></>,
-  mentak: <><path d="M18 82 74 26a12 12 0 0 1 10 12" /><path d="M82 82 26 26a12 12 0 0 0-10 12" /><circle cx="50" cy="54" r="6" /></>,
-  naalu: <><path d="M8 50c14-20 28-30 42-30s28 10 42 30c-14 20-28 30-42 30S22 70 8 50Z" /><path d="M50 30c5 8 7 14 7 20s-2 12-7 20c-5-8-7-14-7-20s2-12 7-20Z" /></>,
-  naazrokha: <><path d="M38 14 66 50 38 86 10 50Z" /><path d="M62 14 90 50 62 86 34 50Z" /></>,
-  nekro: <><circle cx="50" cy="50" r="8" /><path d="M50 42V14" /><path d="M43 56 19 78" /><path d="M57 56 81 78" /><circle cx="50" cy="14" r="9" /><circle cx="19" cy="78" r="9" /><circle cx="81" cy="78" r="9" /></>,
-  nomad: <><path d="M50 26 70 50 50 74 30 50Z" /><ellipse cx="50" cy="50" rx="42" ry="17" transform="rotate(-22 50 50)" /></>,
-  norr: <><path d="M28 88c-14-24-8-52 12-70" /><path d="M72 88c14-24 8-52-12-70" /><path d="M40 52h20" /></>,
-  titans: <><rect x="36" y="10" width="28" height="54" /><path d="M18 78a32 32 0 0 1 64 0" /><path d="M50 10v54" /></>,
-  jolnar: <><circle cx="50" cy="50" r="9" /><ellipse cx="50" cy="50" rx="38" ry="16" /><ellipse cx="50" cy="50" rx="38" ry="16" transform="rotate(60 50 50)" /><ellipse cx="50" cy="50" rx="38" ry="16" transform="rotate(120 50 50)" /></>,
-  vuilraith: <><circle cx="50" cy="50" r="7" /><path d="M22 34a34 34 0 0 0 0 32" /><path d="M78 34a34 34 0 0 1 0 32" /><path d="M34 26a26 26 0 0 0-6 16" /><path d="M66 74a26 26 0 0 0 6-16" /></>,
-  winnu: <><path d="M22 84V56a28 28 0 0 1 56 0v28" /><path d="M50 84V46" /><path d="M50 24V8" /><path d="m24 30-10-8" /><path d="m76 30 10-8" /></>,
-  xxcha: <><path d="M50 10 82 24v28c0 20-16 32-32 38-16-6-32-18-32-38V24Z" /><path d="M28 50c8-8 14 8 22 0s14 8 22 0" /></>,
-  yin: <><circle cx="50" cy="50" r="38" /><path d="M50 12a19 19 0 0 1 0 38 19 19 0 0 0 0 38" /></>,
-  yssaril: <><path d="M20 84c0-36 10-60 30-60s30 24 30 60" /><path d="M18 84h64" /><path d="M32 58c5-7 12-7 16 0" /><path d="M52 58c4-7 11-7 16 0" /></>,
-  lastbastion: <><path d="M22 88V40h56v48Z" /><path d="M22 40V26h13v14" /><path d="M43 40V26h14v14" /><path d="M65 40V26h13v14" /><path d="M40 88V68a10 10 0 0 1 20 0v20" /></>,
-  deepwrought: <><path d="M50 10v34" /><circle cx="50" cy="50" r="7" /><path d="M26 62a30 20 0 0 0 48 0" /><path d="M16 78a44 24 0 0 0 68 0" /></>,
-  crimson: <><path d="M64 20a30 30 0 1 0 0 60" /><path d="M76 28 60 48h16L62 76" /></>,
-  ralnel: <><path d="M50 20v62" /><path d="M28 82h44" /><path d="M16 34h68" /><path d="M16 34 6 54a11 11 0 0 0 20 0Z" /><path d="M84 34 74 54a11 11 0 0 0 20 0Z" /><circle cx="50" cy="16" r="6" /></>,
-  firmament: <><path d="M50 8 78 40 50 92 22 40Z" /><path d="M22 40h56" /><path d="M50 8v84" /></>,
+  arborec: <path d="M12 50a38 38 0 1 0 76 0a38 38 0 1 0 -76 0ZM10 39a25 25 0 1 0 50 0a25 25 0 1 0 -50 0ZM35 57a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" />,
+  letnev: <path d="M50 3 55 38 83.2 16.8 62 45 97 50 62 55 83.2 83.2 55 62 50 97 45 62 16.8 83.2 38 55 3 50 38 45 16.8 16.8 45 38Z" />,
+  saar: <path d="M6 50a44 44 0 1 0 88 0a44 44 0 1 0 -88 0ZM15 50a35 35 0 1 0 70 0a35 35 0 1 0 -70 0ZM52.1 35.9a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM61.1 36.6a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM52.1 64.1a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM55.4 69.1a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM23.9 64.1a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM22.9 63.4a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM23.9 35.9a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM28.6 30.9a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM41 50a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" />,
+  muaat: <path d="M57 5c4 13-3 21-11 30-9 10-17 18-17 28a21 21 0 0 0 42 0c0-12-8-21-13-30-4-8-5-18-1-28ZM53 43c5 8 9 14 9 20a9 9 0 0 1-18 0c0-6 4-12 9-20Z" />,
+  hacan: <path d="M 50 12 C 63 23 69 36 65 50 C 58 41 49 32 38 25ZM 82.9 69 C 66.9 74.8 52.6 73.5 42.5 63 C 53.8 61.4 66.1 58.1 77.7 52.1ZM 17.1 69 C 20.1 52.2 28.4 40.5 42.5 37 C 38.2 47.6 34.9 59.9 34.3 72.9ZM37 19a13 13 0 1 0 26 0a13 13 0 1 0 -26 0ZM63.8 65.5a13 13 0 1 0 26 0a13 13 0 1 0 -26 0ZM10.2 65.5a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" />,
+  sol: <path d="M32 46a30 30 0 1 0 60 0a30 30 0 1 0 -60 0ZM16 59a20 20 0 1 0 40 0a20 20 0 1 0 -40 0Z" />,
+  creuss: <path d="M33 25a17 17 0 1 0 34 0a17 17 0 1 0 -34 0ZM45 21a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM54.7 62.5a17 17 0 1 0 34 0a17 17 0 1 0 -34 0ZM61.1 69.7a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM11.3 62.5a17 17 0 1 0 34 0a17 17 0 1 0 -34 0ZM10.9 59.3a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM43 50a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" />,
+  l1z1x: <path d="M28 16 68 16 68 30 88 30 88 44 68 44 68 82 28 82 28 70 12 70 12 58 28 58ZM37 23 45 23 45 75 37 75ZM54 34 78 34 78 41 62 41 62 76 54 76Z" />,
+  mentak: <path d="M50 10 89 80 11 80ZM50 28 77 73 23 73ZM 50 46 59 72 41 72ZM 58.7 61 31.6 55.8 40.6 40.2ZM 41.3 61 59.4 40.2 68.4 55.8Z" />,
+  naalu: <path d="M14 30C14 22 22 20 26 26C30 32 34 34 40 34L60 34C66 34 70 32 74 26C78 20 86 22 86 30C86 44 76 56 64 62C58 65 54 70 50 78C46 70 42 65 36 62C24 56 14 44 14 30ZM50 36C58 36 66 40 72 46C66 52 58 56 50 56C42 56 34 52 28 46C34 40 42 36 50 36ZM50 41C53 43 55 44 55 46C55 48 53 50 50 52C47 50 45 48 45 46C45 44 47 43 50 41Z" />,
+  nekro: <path d="M50 4 59 27 79 14 73 39 93 45 71 56 78 81 56 65 53 97 47 97 44 66 23 82 30 56 7 46 28 39 21 15 41 27Z" />,
+  norr: <path d="M42 6 58 6 58 38 90 38 90 54 58 54 58 94 42 94 42 54 10 54 10 38 42 38ZM 66 32 83 17 87 30 72 45ZM 68 66 83 83 70 87 55 72ZM 34 68 17 83 13 70 28 55ZM 32 34 17 17 30 13 45 28ZM39 46a11 11 0 1 0 22 0a11 11 0 1 0 -22 0Z" />,
+  jolnar: <path d="M4 50a27 27 0 1 0 54 0a27 27 0 1 0 -54 0ZM42 50a27 27 0 1 0 54 0a27 27 0 1 0 -54 0ZM31 50a19 19 0 1 0 38 0a19 19 0 1 0 -38 0Z" />,
+  winnu: <path d="M50 12 55.7 36.1 76.9 23.1 63.9 44.3 88 50 63.9 55.7 76.9 76.9 55.7 63.9 50 88 44.3 63.9 23.1 76.9 36.1 55.7 12 50 36.1 44.3 23.1 23.1 44.3 36.1ZM43 9a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM78.5 29.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM78.5 70.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM43 91a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM7.5 70.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM7.5 29.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM50 29 53.1 42.6 64.8 35.2 57.4 46.9 71 50 57.4 53.1 64.8 64.8 53.1 57.4 50 71 46.9 57.4 35.2 64.8 42.6 53.1 29 50 42.6 46.9 35.2 35.2 46.9 42.6Z" />,
+  xxcha: <path d="M8 50C20 33 34 23 50 23C66 23 80 33 92 50C80 67 66 77 50 77C34 77 20 67 8 50ZM50 31C56 39 59 44 59 50C59 56 56 61 50 69C44 61 41 56 41 50C41 44 44 39 50 31Z" />,
+  yin: <path d="M32 29a18 18 0 1 0 36 0a18 18 0 1 0 -36 0ZM45 24a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM32 71a18 18 0 1 0 36 0a18 18 0 1 0 -36 0ZM31 76a12 12 0 1 0 24 0a12 12 0 1 0 -24 0ZM42 50a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" />,
+  yssaril: <path d="M50 4 77 12.8 93.7 35.8 93.7 64.2 77 87.2 50 96 23 87.2 6.3 64.2 6.3 35.8 23 12.8ZM50 10 59.4 37.1 88 37.6 65.2 54.9 73.5 82.4 50 66 26.5 82.4 34.8 54.9 12 37.6 40.6 37.1ZM40 50a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" />,
+  argent: <path d="M 50 6 58 24 51 40 43 25ZM 86.9 26 76.2 42.5 58.9 45.4 67.2 30.5ZM 88.5 71.3 68.9 69.6 58.3 55.7 75.3 56ZM 50 94 42 76 49 60 57 75ZM 13.1 74 23.8 57.5 41.1 54.6 32.8 69.5ZM 11.5 28.7 31.1 30.4 41.7 44.3 24.7 44Z" />,
+  empyrean: <path d="M10 50a40 40 0 1 0 80 0a40 40 0 1 0 -80 0ZM16 34 84 34 50 88ZM26 38 74 38 50 76ZM37 50a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" />,
+  mahact: <path d="M31 17 45 23 37 49 46 57 34 87ZM69 17 55 23 63 49 54 57 66 87ZM15 32 25 37 21 76 14 64ZM85 32 75 37 79 76 86 64Z" />,
+  naazrokha: <path d="M42 12 58 12 82 88 66 88 50 38 34 88 18 88ZM59 28a15 15 0 1 0 30 0a15 15 0 1 0 -30 0Z" />,
+  nomad: <path d="M14 50a36 36 0 1 0 72 0a36 36 0 1 0 -72 0ZM19 50a31 31 0 1 0 62 0a31 31 0 1 0 -62 0ZM35 50a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM60 18.8a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM73.2 68a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM24 81.2a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM10.8 32a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" />,
+  titans: <path d="M6 50a44 44 0 1 0 88 0a44 44 0 1 0 -88 0ZM14 50a36 36 0 1 0 72 0a36 36 0 1 0 -72 0ZM40 2 60 2 60 20 40 20ZM40 80 60 80 60 98 40 98ZM19 50a31 31 0 1 0 62 0a31 31 0 1 0 -62 0ZM26 50a24 24 0 1 0 48 0a24 24 0 1 0 -48 0ZM14 40 30 40 30 60 14 60ZM70 40 86 40 86 60 70 60ZM30 50a20 20 0 1 0 40 0a20 20 0 1 0 -40 0Z" />,
+  vuilraith: <path d="M42 4.7 56.5 20.7 76.4 12.3 75.3 33.9 95.3 42 79.3 56.5 87.7 76.4 66.1 75.3 58 95.3 43.5 79.3 23.6 87.7 24.7 66.1 4.7 58 20.7 43.5 12.3 23.6 33.9 24.7ZM21 54a23 23 0 1 0 46 0a23 23 0 1 0 -46 0ZM55 40a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" />,
+  keleres: <path d="M16 48a34 34 0 1 0 68 0a34 34 0 1 0 -68 0ZM30 48a20 20 0 1 0 40 0a20 20 0 1 0 -40 0ZM40 48a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM44 4 56 4 54 26 46 26ZM43 74 57 74 53 96 47 96Z" />,
+  crimson: <path d="M 16 58 C 16 35 32 20 52 20 C 68 20 80 28 87 41 C 78 34 68 30 58 30 C 43 30 31 41 31 58ZM 84 42 C 84 65 68 80 48 80 C 32 80 20 72 13 59 C 22 66 32 70 42 70 C 57 70 69 59 69 42ZM67 20a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM19 80a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" />,
+  deepwrought: <path d="M10 50a40 40 0 1 0 80 0a40 40 0 1 0 -80 0ZM42 6 58 6 58 94 42 94ZM45 48 55 48 55 86 45 86ZM42 40a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM49 20a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z" />,
+  firmament: <path d="M16 50a34 34 0 1 0 68 0a34 34 0 1 0 -68 0ZM35 24a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM53.4 31.6a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM61 50a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM53.4 68.4a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM35 76a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM16.6 68.4a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM9 50a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM16.6 31.6a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM35 50a15 15 0 1 0 30 0a15 15 0 1 0 -30 0Z" />,
+  lastbastion: <path d="M67.6 6.4 70.3 29.3 93.3 31.6 79 49.7 93.6 67.6 70.7 70.3 68.4 93.3 50.3 79 32.4 93.6 29.7 70.7 6.7 68.4 21 50.3 6.4 32.4 29.3 29.7 31.6 6.7 49.7 21ZM25 50a25 25 0 1 0 50 0a25 25 0 1 0 -50 0ZM17 86 34 96 83 14 66 4Z" />,
+  ralnel: <path d="M50 8 64 36 50 58 36 36ZM22 44 36 40 50 70 64 40 78 44 50 94Z" />,
 };
 
-function Sigil({ id, size = 40, color = "currentColor", width = 5, style }) {
+/* `width` is accepted and ignored: the sigils are filled silhouettes now, not
+   strokes, and call sites still pass the old stroke weight. */
+function Sigil({ id, size = 40, color = "currentColor", width, style }) {
   const glyph = SIGILS[id];
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} style={{ display: "block", flex: "none", ...style }} aria-hidden="true">
-      <g fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">
+      <g fill={color} fillRule="evenodd" stroke="none">
         {glyph || <circle cx="50" cy="50" r="30" />}
       </g>
     </svg>
@@ -199,7 +204,7 @@ const HEX_PTS = (r, cx = 50, cy = 50) =>
 
 const CREST_PLATE = 40;   // plate circumradius, in the 0-100 viewBox
 const CREST_RING = 48;    // the state ring that sits outside it
-const CREST_SIGIL = 0.48; // sigil scale; tools/sigilfit.py proves it fits
+const CREST_SIGIL = 0.56; // sigil scale; tools/sigilfit.py proves it fits
 
 function Crest({ factionId, color, size = 56, state, dim, style }) {
   const f = factionOf(factionId);
@@ -250,11 +255,9 @@ function Crest({ factionId, color, size = 56, state, dim, style }) {
 
       <g
         transform={`translate(50 50) scale(${CREST_SIGIL}) translate(-50 -50)`}
-        fill="none"
-        stroke={T.ice}
-        strokeWidth="8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        fill={T.ice}
+        fillRule="evenodd"
+        stroke="none"
         opacity="0.96"
       >
         {SIGILS[factionId] || <circle cx="50" cy="50" r="30" />}

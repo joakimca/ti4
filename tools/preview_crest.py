@@ -7,7 +7,7 @@ import math
 import re
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 import sigilfit as SF
 
@@ -162,39 +162,20 @@ def crest(fid, house, plastic, body, state=None):
     d.polygon(hexpts(PR), outline=rgb(plastic) + (230,), width=int(3.5 / 100 * W))
     d.line(hexpts(PR)[0:3], fill=(255, 255, 255, 46), width=int(1.8 / 100 * W), joint="curve")
 
-    # sigil, scaled exactly as the component does
-    sg = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(sg)
+    # sigil, scaled exactly as the component does. Filled with the even-odd
+    # rule, which XOR-ing each subpath into one mask reproduces exactly.
     k = SF.SCALE * W / 100
-    lw = max(1, int(8 * SF.SCALE / 100 * W))
-
-    def tx(p):
-        return (cx + (p[0] - 50) * k, cy + (p[1] - 50) * k)
-
-    for dstr in re.findall(r'<path d="([^"]+)"', body):
+    acc = Image.new("L", (W, W), 0)
+    for dstr in re.findall(r'd="([^"]+)"', body):
         for sp in subpaths(dstr):
-            if len(sp) > 1:
-                sd.line([tx(p) for p in sp], fill=(234, 229, 214, 245), width=lw, joint="curve")
-    for c in re.findall(r'<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"', body):
-        x0, y0, r0 = map(float, c)
-        X, Y = tx((x0, y0))
-        rr = r0 * k
-        sd.ellipse([X - rr, Y - rr, X + rr, Y + rr], outline=(234, 229, 214, 245), width=lw)
-    for e in re.findall(r'<ellipse cx="([\d.]+)" cy="([\d.]+)" rx="([\d.]+)" ry="([\d.]+)"'
-                        r'(?: transform="rotate\((-?[\d.]+)[^"]*\)")?', body):
-        x0, y0, rx, ry = map(float, e[:4])
-        rot = float(e[4]) if e[4] else 0.0
-        pts = []
-        for i in range(49):
-            t = i / 48 * math.tau
-            px, py = rx * math.cos(t), ry * math.sin(t)
-            ca, sa = math.cos(math.radians(rot)), math.sin(math.radians(rot))
-            pts.append(tx((x0 + px * ca - py * sa, y0 + px * sa + py * ca)))
-        sd.line(pts, fill=(234, 229, 214, 245), width=lw, joint="curve")
-    for r_ in re.findall(r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"', body):
-        x0, y0, w0, h0 = map(float, r_)
-        pts = [(x0, y0), (x0 + w0, y0), (x0 + w0, y0 + h0), (x0, y0 + h0), (x0, y0)]
-        sd.line([tx(p) for p in pts], fill=(234, 229, 214, 245), width=lw, joint="curve")
+            if len(sp) < 3:
+                continue
+            m = Image.new("L", (W, W), 0)
+            ImageDraw.Draw(m).polygon(
+                [(cx + (p[0] - 50) * k, cy + (p[1] - 50) * k) for p in sp], fill=255)
+            acc = ImageChops.difference(acc, m)
+    sg = Image.new("RGBA", (W, W), (234, 229, 214, 0))
+    sg.putalpha(acc.point(lambda v: 245 if v > 127 else 0))
 
     img = Image.alpha_composite(img.convert("RGBA"), sg).convert("RGB")
     return img.resize((S, S), Image.LANCZOS)
@@ -204,7 +185,7 @@ def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "crests.png"
     src = open(SRC, encoding="utf-8").read()
     blk = src[src.index("const SIGILS = {"):src.index("function Sigil(")]
-    bodies = dict(re.findall(r"\n  ([a-z0-9]+):\s*<>(.*?)</>,", blk, re.S))
+    bodies = dict(re.findall(r"\n  ([a-z0-9]+):\s*(<path\b[^\n]*?/>),", blk))
     fac = re.findall(r'\{ id: "([a-z0-9]+)", name: "[^"]*", short: "([^"]*)", exp: "[a-z]+", c: "(#[0-9a-f]{6})" \}', src)
     plastic = re.findall(r'\{ id: "[a-z]+", name: "[A-Z][a-z]+", hex: "(#[0-9a-f]{6})" \}', src)
     if not plastic:

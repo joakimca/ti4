@@ -89,6 +89,21 @@ Don't undo these without reading the reasoning.
   A glyph poking through the plate edge is invisible to a headless test, so
   `tools/sigilfit.py` checks the fit geometrically and runs in the suite.
   Plain `Sigil` is still right anywhere small or dense.
+- **Sigils are filled silhouettes, not outlines.** The real faction marks are
+  solid shapes, and thin line art read as generic and vanished at 58px across
+  a table. Three things this costs:
+  - Each faction is **one** `<path>` holding every subpath. `fillRule="evenodd"`
+    applies within a path, never across sibling elements, so splitting them
+    means holes stop being holes.
+  - Rotated copies of a shape **must not overlap**. Under even-odd an overlap
+    cancels to empty: it is what turned Mentak's three arrows into one small
+    triangle and Crimson's two hooks into a squiggle. Keep n-fold arms clear
+    of the middle.
+  - `Sigil` still accepts `width` and ignores it. Call sites pass the old
+    stroke weight and there was no reason to touch sixteen of them.
+  Both `sigilfit.py` and `preview_crest.py` parse the SIGILS block by regex,
+  so they assert the faction count — a format change used to leave them
+  silently matching nothing and passing.
 - **Touch targets meet 44px.** This is a tablet handed around a table, often
   by someone holding dice. `tools/scenarios/touch.js` holds the line. Where a
   tight look matters, the control keeps its visual size and the hit area grows
