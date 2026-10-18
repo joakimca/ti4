@@ -101,6 +101,15 @@ Don't undo these without reading the reasoning.
     of the middle.
   - `Sigil` still accepts `width` and ignores it. Call sites pass the old
     stroke weight and there was no reason to touch sixteen of them.
+  Two drawing habits that kept producing the wrong mark:
+  - **An evenly spaced radial star always reads as a snowflake**, whatever the
+    point count. Nekro took three attempts; it only became a claw once the tip
+    angles and lengths were made deliberately uneven and it got a stem.
+  - **A yin-yang half needs its inner S to bulge one way and then the other.**
+    Bulging the same way twice gives two D shapes, which is what Yin was.
+  The faction each sigil depicts is on the TI4 wiki's Fourth Edition page,
+  which lists all 30 with their symbols. Identifying them by eye from a
+  tier-list screenshot put four of them on the wrong faction.
   Both `sigilfit.py` and `preview_crest.py` parse the SIGILS block by regex,
   so they assert the faction count — a format change used to leave them
   silently matching nothing and passing.
