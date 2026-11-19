@@ -44,5 +44,11 @@ const spinning = () => { const m = R.text().match(/Spinning for ([A-Za-z0-9 ]+?)
   ok(spinning() !== who || R.text().includes('Round 1'), `play moves on (${spinning()})`);
   const ledger = (R.text().split('Ledger')[1] || '');
   ok(!!landed && ledger.includes(landed.short), `the pick shows in the ledger (${landed && landed.short})`);
+
+  /* the draft has no undo, so walking out of it with picks made asks first */
+  A.tapText('Restart draft');
+  ok(!!R.button('Keep drafting'), 'restarting with a pick made asks first');
+  A.tapText('Keep drafting');
+  ok(poolLeft() === before - 1 && !R.button('Keep drafting'), 'and backing out keeps the draft as it was');
   process.exit(fails ? 1 : 0);
 })();

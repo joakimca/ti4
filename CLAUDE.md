@@ -11,14 +11,16 @@ Live at https://joakimca.github.io/ti4/ via GitHub Pages from `main`.
 src/app.jsx       the only source file. Edit this.
 index.html        BUILD OUTPUT — never hand-edit, it is regenerated
 icon.png          app icon (Mecatol Rex and its first ring of tiles)
+assets/           faction art, faction icons, webfonts — generated, committed
+assets/src/te/    Thunder's Edge art panels, the one hand-supplied source
 vendor/           React 18 UMD, inlined into index.html at build time
-tools/build.js    src/app.jsx -> index.html
+tools/build.js    src/app.jsx + assets/ -> index.html
+tools/assets.py   rebuilds assets/ from their sources (read its header)
 tools/test.js     runs every scenario
 tools/scenarios/  the test suite
-tools/sigilfit.py proves every sigil fits inside its crest plate
+tools/shots.py    walks every screen in real Chrome and saves screenshots
 tools/snapshot.js dumps a battle frame as JSON
 tools/preview.py  draws that frame, to judge battle mode without a browser
-tools/preview_crest.py  draws all 30 crests as a contact sheet
 ```
 
 ## Build and test
@@ -26,9 +28,15 @@ tools/preview_crest.py  draws all 30 crests as a contact sheet
 ```
 node tools/build.js           # regenerate index.html
 node tools/build.js --check   # fail if index.html is stale, write nothing
-node tools/test.js            # all scenarios (~112 assertions)
+node tools/test.js            # all scenarios (~136 assertions)
 node tools/test.js ring dial  # just those
+python3 tools/shots.py        # screenshots to /tmp/ti4-shots (--portrait)
 ```
+
+Chrome and Playwright are in the sandbox, so `shots.py` is the way to look
+at what you built: it runs the real page, animations and all, and prints any
+console error. Read the PNGs it writes. Timing a still at a given millisecond
+of an animation needs a small script of your own; `shots.py` shows the shape.
 
 `index.html` is committed because GitHub Pages serves it directly. **Always
 rebuild and commit it alongside any `src/app.jsx` change**, or the deployed
@@ -82,59 +90,27 @@ Don't undo these without reading the reasoning.
   screen and carried ~360 fighters' worth of ink in one hard stroke, which
   flattened everything else. It is now a short slug with a fading tail that
   crosses the gap over about 1.4s and arrives as the hit lands: 13x less ink.
-- **Factions wear crests, not bare line art.** `Crest` sets the sigil in a hex
-  plate — the board's own tile shape, matching the app icon and the dial hub —
-  filled in the faction's house colour with a rim in the player's plastic, so
-  one badge says who and what. The turn state is a gold hex ring around it.
-  A glyph poking through the plate edge is invisible to a headless test, so
-  `tools/sigilfit.py` checks the fit geometrically and runs in the suite.
-  Plain `Sigil` is still right anywhere small or dense.
-- **Sigils are filled silhouettes, not outlines.** The real faction marks are
-  solid shapes, and thin line art read as generic and vanished at 58px across
-  a table. Three things this costs:
-  - Each faction is **one** `<path>` holding every subpath. `fillRule="evenodd"`
-    applies within a path, never across sibling elements, so splitting them
-    means holes stop being holes.
-  - Rotated copies of a shape **must not overlap**. Under even-odd an overlap
-    cancels to empty: it is what turned Mentak's three arrows into one small
-    triangle and Crimson's two hooks into a squiggle. Keep n-fold arms clear
-    of the middle.
-  - `Sigil` still accepts `width` and ignores it. Call sites pass the old
-    stroke weight and there was no reason to touch sixteen of them.
-  Two drawing habits that kept producing the wrong mark:
-  - **An evenly spaced radial star always reads as a snowflake**, whatever the
-    point count. Nekro took three attempts; it only became a claw once the tip
-    angles and lengths were made deliberately uneven and it got a stem.
-  - **A yin-yang half needs its inner S to bulge one way and then the other.**
-    Bulging the same way twice gives two D shapes, which is what Yin was.
-  The faction each sigil depicts is on the TI4 wiki's Fourth Edition page,
-  which lists all 30 with their symbols. Identifying them by eye from a
-  tier-list screenshot put four of them on the wrong faction.
-  Both `sigilfit.py` and `preview_crest.py` parse the SIGILS block by regex,
-  so they assert the faction count — a format change used to leave them
-  silently matching nothing and passing.
-- **Seven sigils are traced from source art, not drawn.** Mahact, Yin, Muaat,
-  Hacan, Argent, Nekro and Deepwrought were redrawn by hand four times and kept
-  missing; tracing the reference silhouette got there in one pass. The method,
-  if more ever need it:
-  - Threshold to a mask, `cv2.findContours` with `RETR_CCOMP` so holes come
-    back as a second level, `approxPolyDP` to simplify, fit to the viewBox.
-  - **Discard any contour touching the crop edge.** A screenshot's own border
-    traces as a full-box rectangle, and under even-odd a rectangle around
-    everything inverts the lot. That was a white frame on half the set, and it
-    also skewed the auto-fit so the real glyph came out small.
-  - A transparent PNG beats a bigger screenshot. The alpha channel *is* the
-    silhouette, so there is nothing to threshold and no background to bleed in.
-  - Internal structure is usually a colour boundary, not a shape one. k-means
-    on the glyph's own pixels separates it where luminance cannot — Saar's
-    green arms and purple ground are the same brightness. Where even that
-    fails, trace the outline and author the internals over it (Muaat's comma).
-  - Contours come back as polygons, which look faceted on anything organic.
-    Catmull-Rom through the traced points, emitted as cubics, rounds them off
-    without moving a point.
-  Crimson Rebellion, Last Bastion and Empyrean are still weak and still
-  hand-drawn. The first two want source art; Empyrean is three colours stacked
-  in one silhouette and tracing made it worse, so it needs drawing properly.
+- **Factions are the real thing: official icons and the sheet art.** The
+  hand-drawn sigils are gone. `Sigil` is now the faction's official icon as an
+  `<img>`, haloed in the player's colour (dim/faint greys desaturate it
+  instead); `Crest` sets the same icon in the hex plate, glowing in the house
+  colour and rimmed in the player's plastic. `FactionArt` is the character
+  painting off the back of each faction sheet; `FactionTile` frames it small
+  with the icon, `HoloCard` frames it large with foil and finger-tilt.
+  - Sources are in `tools/assets.py`'s header. All of them come from GitHub,
+    the one host the sandbox reaches: the TTPG mod's sheet scans and the
+    AsyncTI4 bot's icons. Thunder's Edge postdates the mod; its five panels
+    came from screenshots and live in `assets/src/te/`. **Firmament's is
+    soft** (542px source). Obsidian shares Firmament's entry.
+  - Every sheet back shares one layout, so one `PANEL` fraction crops them
+    all. Cover-fitting trims width evenly but height only from the bottom:
+    the heads are at the top.
+  - The build inlines everything as data URIs; at start-up `blobify` turns
+    them into blob URLs, so the DOM holds short strings and each image
+    decodes once however many places show it.
+  - The webfonts are inlined too, subset to Latin. They used to come from
+    Google Fonts, which meant fallback faces whenever the iPad was offline.
+  - `scenarios/assets.js` fails if any faction lacks either image.
 - **Touch targets meet 44px.** This is a tablet handed around a table, often
   by someone holding dice. `tools/scenarios/touch.js` holds the line. Where a
   tight look matters, the control keeps its visual size and the hit area grows
@@ -143,6 +119,48 @@ Don't undo these without reading the reasoning.
   that one is not, and it sat two taps from the board.
 - **Starting a new game archives whatever it replaces**, marked unfinished so
   it counts toward time at the table but credits nobody with a win.
+
+## Motion
+
+The brief was premium and smooth. The rules that keep it that way:
+
+- **Transform and opacity only**, so the GPU carries it and the galaxy
+  keeps its frame rate. The one big layer is the reveal's rays; it is sized
+  to what its mask shows (100vmax) because a 170vmax rotating layer is a
+  60MB texture at 2x.
+- **Press and ripple are one delegated listener** (`useTouchFeedback`), pure
+  DOM, no React state. iOS ignores `:active` without a touch handler. The
+  press uses the individual `scale` property so it composes with any inline
+  `transform`, and the button transition list is `!important` because an
+  inline `transition` would otherwise drop `scale` and make the press snap.
+- **Screens change inside View Transitions** (`transition(update, kind)`,
+  Safari 18+). The update is flushed with `ReactDOM.flushSync` so the browser
+  can snapshot both sides. Only the `screen` layer is named: naming the
+  galaxy would paint it *above* the root and hide the UI. Elsewhere, and in
+  the test harness, `transition` is a plain call.
+- **Async navigation awaits first, then transitions.** Archiving an old game
+  is async; the transition only wraps the synchronous swap.
+- **The phase curtain never takes a tap** and goes quiet on undo/redo (a
+  timestamp, since an undo that does not change the phase never runs the
+  effect that would clear a flag). An undone phase change takes its curtain
+  down with it.
+- **The draft reveal is one choreography** in CSS delays: veil, card rises
+  face down, flips at 800ms, flare and sparks, icon stamps, name tracks in,
+  Continue last. Tap anywhere but the card or button to skip (`.ti4-skip`
+  zeroes the one-shot animations, not the infinite ones). Everything that
+  waits in a delay must be invisible while it waits: a `from` keyframe with
+  opacity is what `both` shows during the delay (that left a stray ring on
+  the card back once).
+- **The dial** pulls back before the throw, flickers each passing faction's
+  icon through the hub, fades labels with speed, and flicks the needle on
+  every slice boundary like a prize-wheel pawl.
+- **Sound is the draft's only**: synthesised ticks and a reveal chord, an
+  `ambient` audio session so the silent switch mutes it, and a toggle on the
+  dial screen remembered per device.
+- **Reduced motion** collapses durations to 1ms and hides the decorative
+  layers; layout and content are identical.
+- **The draft asks before it is thrown away.** It has no undo and lives only
+  in its screen, so Menu or Restart with picks made confirms first.
 
 ## Deploying
 
@@ -153,5 +171,7 @@ standalone web apps hard and will not refetch on its own.
 ## Unverified
 
 Nothing here has been tested on a real iOS device from this sandbox. Layout,
-geometry and logic are verified headlessly; frame rate, the Add to Home Screen
-flow, and the wake lock inside the standalone shell are not.
+geometry and logic are verified headlessly, and look and motion in desktop
+Chrome via `shots.py`; frame rate on the iPad, the Add to Home Screen flow,
+the wake lock inside the standalone shell, View Transitions (needs iPadOS 18),
+the 3D card flip, and Web Audio's behaviour with the silent switch are not.

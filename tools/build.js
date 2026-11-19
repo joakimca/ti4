@@ -52,7 +52,44 @@ try {
   if (n) console.log(`note: ${n} type diagnostics ignored (JS source, emit succeeded)`);
 }
 
+/* ---- assets ----
+   Faction art, icons and the three webfonts live under assets/, generated
+   by tools/assets.py. They are inlined like React is, so the page stays one
+   file with no runtime dependency and keeps working offline. */
+const ASSETS = path.join(ROOT, "assets");
+const MIME = { webp: "image/webp", png: "image/png", woff2: "font/woff2" };
+const inline = (dir) => {
+  const out = {};
+  for (const f of fs.readdirSync(path.join(ASSETS, dir)).sort()) {
+    const ext = f.split(".").pop();
+    if (!MIME[ext]) continue;
+    out[f.replace(/\.[^.]+$/, "")] = `data:${MIME[ext]};base64,` + fs.readFileSync(path.join(ASSETS, dir, f)).toString("base64");
+  }
+  return out;
+};
+const art = inline("art");
+const icons = inline("icons");
+const fonts = inline("fonts");
+const assetJs =
+  `var FACTION_ART = ${JSON.stringify(art)};\n` +
+  `var FACTION_ICON = ${JSON.stringify(icons)};\n`;
+
+/* Weights the app actually sets. Cinzel and JetBrains Mono are variable. */
+const FACES = [
+  ["Cinzel", "cinzel", "400 900"],
+  ["Chakra Petch", "chakra-400", "400"],
+  ["Chakra Petch", "chakra-500", "500"],
+  ["Chakra Petch", "chakra-600", "600"],
+  ["Chakra Petch", "chakra-700", "700"],
+  ["JetBrains Mono", "jetbrains", "100 800"],
+];
+const fontCss = FACES.map(([family, key, weight]) => {
+  if (!fonts[key]) throw new Error(`assets/fonts/${key}.woff2 missing — run tools/assets.py`);
+  return `@font-face { font-family: '${family}'; font-style: normal; font-weight: ${weight}; font-display: swap; src: url(${fonts[key]}) format('woff2'); }`;
+}).join("\n");
+
 let app = fs.readFileSync(path.join(tmp, "app.js"), "utf8").replace(/^"use strict";\s*/, "");
+app = assetJs + app;
 fs.writeFileSync(path.join(ROOT, "tools", "app.compiled.js"), app);   // used by the tests
 fs.rmSync(tmp, { recursive: true, force: true });
 
@@ -75,6 +112,7 @@ const html = `<!DOCTYPE html>
 <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icon.png">
 <style>
+${fontCss}
   html, body { margin: 0; padding: 0; height: 100%; background: #04060d; overscroll-behavior: none; }
   body { -webkit-text-size-adjust: 100%; }
   #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;

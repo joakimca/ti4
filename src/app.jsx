@@ -137,62 +137,104 @@ const AGENDA_STEP_COUNT = AGENDA_SECTIONS.reduce((n, s) => n + s.steps.length, 0
 
 /* ---------- original faction sigils ----------
    Abstract marks drawn for this app. Not FFG artwork. */
-/* Faction sigils. One path each, filled with the even-odd rule, so a nested
-   subpath cuts a hole and a third one inside it fills back in. They must be
-   one <path>: even-odd works within a path, not across sibling elements. */
-const SIGILS = {
-  arborec: <path d="M12 50a38 38 0 1 0 76 0a38 38 0 1 0 -76 0ZM10 39a25 25 0 1 0 50 0a25 25 0 1 0 -50 0ZM35 57a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" />,
-  letnev: <path d="M50 2 54.2 39.8 72.1 13.1 86.9 27.9 60.2 45.8 98 50 60.2 54.2 86.9 72.1 72.1 86.9 54.2 60.2 50 98 45.8 60.2 27.9 86.9 13.1 72.1 39.8 54.2 2 50 39.8 45.8 13.1 27.9 27.9 13.1 45.8 39.8Z" />,
-  saar: <path d="M4 50a46 46 0 1 0 92 0a46 46 0 1 0 -92 0ZM11 50a39 39 0 1 0 78 0a39 39 0 1 0 -78 0ZM 50 18 C 62 18 70 26 70 38 C 70 44 66 48 60 48 C 56 48 53 45 53 41 C 56 44 61 43 63 39 C 66 33 60 26 50 26ZM 82 50 C 82 62 74 70 62 70 C 56 70 52 66 52 60 C 52 56 55 53 59 53 C 56 56 57 61 61 63 C 67 66 74 60 74 50ZM 50 82 C 38 82 30 74 30 62 C 30 56 34 52 40 52 C 44 52 47 55 47 59 C 44 56 39 57 37 61 C 34 67 40 74 50 74ZM 18 50 C 18 38 26 30 38 30 C 44 30 48 34 48 40 C 48 44 45 47 41 47 C 44 44 43 39 39 37 C 33 34 26 40 26 50ZM43 50a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" />,
-  muaat: <path d="M45 9 C42.6 9.5 41.4 14.1 41.7 15 C42 15.8 45.8 13.4 46.9 14.2 C47.9 15 50.9 14.9 48 19.8 C45.1 24.8 33.1 37.6 29.5 44 C25.8 50.3 25.7 53.5 25.9 57.8 C26 62 27.4 64.8 30.4 69.5 C33.4 74.2 40 82.4 44 86 C48.1 89.6 49.8 93.9 54.5 91 C59.3 88.1 69 74.3 72.3 68.6 C75.5 62.8 75.3 60.8 74.1 56.5 C73 52.2 67 48.6 65.4 42.7 C63.8 36.9 66.1 26.5 64.6 21.4 C63 16.3 59.2 14 56 12 C52.7 9.9 47.4 8.5 45 9ZM54 40 C61 51 67 62 67 71 C67 81 59 88 50 88 C41 88 34 82 34 73 C34 64 43 54 50 46 C52 44 54 42 54 40 Z" />,
-  hacan: <path d="M50 61.6 44.8 62.9 39.8 66.6 37.2 71.2 36.9 75.8 39.1 82.6 42.5 86.1 48.2 88.4 52.2 88.4 57.9 86.1 61.4 82.6 63.6 76.9 63.6 73.1 61.3 67.4 57.9 63.8 53.9 61.9ZM58.3 50.3 56.8 52 56.3 54.4 57.6 58.5 60.7 62.4 67.4 66.2 74.5 80.3 77 88.4 78 83.7 77.9 78.1 72.7 63.2 68.8 56.7 65.3 52.9 60.5 50.3ZM9 48.2 11.9 51.9 16.8 55.3 23.6 58.3 29.5 59.7 43.3 60.6 50.4 58.3 53.5 55.1 52.3 50.9 49.2 49.3 42.3 49.8 36.4 53.3 27.8 53.7 20.1 52.7ZM75.6 29 69.7 31.6 67.3 33.8 64.6 38.6 64.2 43.3 66.2 49.6 69.5 53.6 73.8 55.8 79.4 56.2 85.3 54 88.3 50.8 90.5 46.5 91 40.5 90.1 37.5 88.2 34.8 84.3 30.7 79.5 28.9ZM35.3 21.6 29.6 23.8 24.8 27.9 22.9 31.8 22.5 34.8 24.3 42 26.9 45.7 32.3 48.8 38.1 49.3 42.3 47.9 46.7 44.4 48.9 40.8 49.7 33.6 48.5 30.2 43.8 24.2 40 22ZM80.5 11.6 71.5 14.7 65.7 18.2 56.4 28.6 53.8 32.7 51.1 40.4 51.3 44.7 54.1 49.1 57.9 47.9 61.5 42.5 63.1 36.8 62.8 29.9 71.5 19.3Z" />,
-  sol: <path d="M32 46a30 30 0 1 0 60 0a30 30 0 1 0 -60 0ZM16 59a20 20 0 1 0 40 0a20 20 0 1 0 -40 0Z" />,
-  creuss: <path d="M33 25a17 17 0 1 0 34 0a17 17 0 1 0 -34 0ZM45 21a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM54.7 62.5a17 17 0 1 0 34 0a17 17 0 1 0 -34 0ZM61.1 69.7a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM11.3 62.5a17 17 0 1 0 34 0a17 17 0 1 0 -34 0ZM10.9 59.3a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM43 50a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" />,
-  l1z1x: <path d="M28 16 68 16 68 30 88 30 88 44 68 44 68 82 28 82 28 70 12 70 12 58 28 58ZM37 23 45 23 45 75 37 75ZM54 34 78 34 78 41 62 41 62 76 54 76Z" />,
-  mentak: <path d="M50 10 89 80 11 80ZM50 28 77 73 23 73ZM 50 46 59 72 41 72ZM 58.7 61 31.6 55.8 40.6 40.2ZM 41.3 61 59.4 40.2 68.4 55.8Z" />,
-  naalu: <path d="M18 10 C10 22 6 36 6 50 C6 64 10 78 18 90 C22 76 26 70 34 66 L66 66 C74 70 78 76 82 90 C90 78 94 64 94 50 C94 36 90 22 82 10 C78 24 74 30 66 34 L34 34 C26 30 22 24 18 10 ZM32 50 C38 42 44 39 50 39 C56 39 62 42 68 50 C62 58 56 61 50 61 C44 61 38 58 32 50 Z" />,
-  nekro: <path d="M51.4 9 41 17.3 30.5 14.5 23.8 18.9 23 23 28.7 24.9 31.5 29.4 30.3 40.3 34.9 45.8 27.7 46.6 31.5 52.4 26.3 58.3 9.9 63.2 21.3 69.2 39.4 69 44.1 79.6 44.7 91 50.1 82.2 53.7 66.1 83.4 71.6 90.1 60.7 81.2 51.1 80.6 38.9 74.6 33 70.8 33.3 71.6 38.9 68.3 43.3 56.3 43.9 52.3 47.1 61.6 18.3Z" />,
-  norr: <path d="M42 4 58 4 58 42 88 42 88 58 58 58 58 96 42 96 42 58 12 58 12 42 42 42ZM43 50a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM 64.1 30.2 69.8 35.9 76.9 28.8 91 23.1 79 25.3 79 21 74.7 21 76.9 9 71.2 23.1ZM 69.8 64.1 64.1 69.8 71.2 76.9 76.9 91 74.7 79 79 79 79 74.7 91 76.9 76.9 71.2ZM 35.9 69.8 30.2 64.1 23.1 71.2 9 76.9 21 74.7 21 79 25.3 79 23.1 91 28.8 76.9ZM 30.2 35.9 35.9 30.2 28.8 23.1 23.1 9 25.3 21 21 21 21 25.3 9 23.1 23.1 28.8Z" />,
-  jolnar: <path d="M4 50a27 27 0 1 0 54 0a27 27 0 1 0 -54 0ZM42 50a27 27 0 1 0 54 0a27 27 0 1 0 -54 0ZM31 50a19 19 0 1 0 38 0a19 19 0 1 0 -38 0Z" />,
-  winnu: <path d="M50 12 55.7 36.1 76.9 23.1 63.9 44.3 88 50 63.9 55.7 76.9 76.9 55.7 63.9 50 88 44.3 63.9 23.1 76.9 36.1 55.7 12 50 36.1 44.3 23.1 23.1 44.3 36.1ZM43 9a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM78.5 29.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM78.5 70.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM43 91a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM7.5 70.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM7.5 29.5a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM50 29 53.1 42.6 64.8 35.2 57.4 46.9 71 50 57.4 53.1 64.8 64.8 53.1 57.4 50 71 46.9 57.4 35.2 64.8 42.6 53.1 29 50 42.6 46.9 35.2 35.2 46.9 42.6Z" />,
-  xxcha: <path d="M50 8 C60 8 68 20 70 36 L96 50 L70 64 C68 80 60 92 50 92 C40 92 32 80 30 64 L4 50 L30 36 C32 20 40 8 50 8 ZM50 26 C56 32 59 40 59 50 C59 60 56 68 50 74 C44 68 41 60 41 50 C41 40 44 32 50 26 Z" />,
-  yin: <path d="M16.5 62.3 C16 65.3 15.8 65 20.4 69.2 C25 73.5 38 84.4 44.2 87.7 C50.4 90.9 56.8 90.1 57.6 88.7 C58.5 87.4 49.3 82.9 49.2 79.7 C49.2 76.5 59.2 71.7 57.5 69.6 C55.9 67.5 42.6 67.2 39.2 67.2 C35.7 67.3 39.5 72.7 36.8 69.9 C34.1 67.2 26.5 52.3 23.1 51 C19.7 49.7 17 59.2 16.5 62.3ZM45.1 11.4 C43.9 12.6 52.7 17.9 52.3 21.8 C51.8 25.8 40.8 33.6 42.5 35 C44.3 36.4 56.9 27.9 62.8 30.4 C68.7 32.9 74.2 47.8 77.9 49.7 C81.7 51.6 84.6 39.1 85.3 41.9 C85.9 44.7 82.9 64.1 81.7 66.7 C80.5 69.2 79.8 53.5 78.1 57.2 C76.4 61 70.8 84.7 71.3 89.3 C71.8 93.9 80 84.9 80.9 85 C81.9 85 75.5 91.5 77.1 89.5 C78.8 87.6 88.9 80.7 91 73.2 C93.1 65.7 95.2 54.3 89.9 44.5 C84.6 34.8 66.7 20.3 59.2 14.8 C51.8 9.3 46.3 10.3 45.1 11.4ZM30.3 10.5 C29.5 8.9 24 12 20.7 15.3 C17.4 18.6 12.4 25.4 10.4 30.3 C8.5 35.2 8.3 39.6 9 44.9 C9.7 50.2 12.5 61.9 14.6 62.2 C16.8 62.4 20.9 50.5 21.7 46.3 C22.5 42.1 19.2 37.5 19.6 37.2 C20 37 22.5 44.2 24.2 44.8 C25.9 45.4 29.5 44 29.7 40.6 C29.8 37.3 25.1 29.6 25.2 24.6 C25.3 19.5 31 12 30.3 10.5ZM50 36a9 13 0 1 0 .1 0Z" />,
-  yssaril: <path d="M50 4 77 12.8 93.7 35.8 93.7 64.2 77 87.2 50 96 23 87.2 6.3 64.2 6.3 35.8 23 12.8ZM50 10 59.4 37.1 88 37.6 65.2 54.9 73.5 82.4 50 66 26.5 82.4 34.8 54.9 12 37.6 40.6 37.1ZM40 50a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" />,
-  argent: <path d="M41.7 73.2 40.1 83.8 52.6 91 50 73.7 49.3 73.2ZM51.1 62.6 71 79.7 90.9 73.5 57.6 59.4ZM37.9 57.3 13.1 66.3 9.1 87.3 38.3 63.9ZM34 44.3 25.6 37.3 13.6 44.1 13.3 45 29.6 50.6ZM72.5 34.5 71 35 58.7 44.6 62.7 52.2 72.8 48.6ZM37.9 9 43 44.9 49.3 48.5 53.6 22.8Z" />,
-  empyrean: <path d="M10 50a40 40 0 1 0 80 0a40 40 0 1 0 -80 0ZM16 34 84 34 50 88ZM26 38 74 38 50 76ZM37 50a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z" />,
-  mahact: <path d="M91 32.7 78.5 45 78.8 77.1 90.8 65.7ZM9.2 32.5 9 66.2 20.1 76.9 19.4 43ZM28.6 16.3 28.6 64.9 45.5 83.9 45.5 70.3 37.9 59.1 45.5 48 45.5 33.5ZM71.4 16.1 54 33.3 54 47.7 61.8 58.5 54 71.3 54 83.4 71.6 64.5Z" />,
-  naazrokha: <path d="M42 12 58 12 82 88 66 88 50 38 34 88 18 88ZM59 28a15 15 0 1 0 30 0a15 15 0 1 0 -30 0Z" />,
-  nomad: <path d="M22 50a28 28 0 1 0 56 0a28 28 0 1 0 -56 0ZM26 50a24 24 0 1 0 48 0a24 24 0 1 0 -48 0ZM33 50a17 17 0 1 0 34 0a17 17 0 1 0 -34 0ZM44 16a6 6 0 1 0 12 0a6 6 0 1 0 -12 0ZM67 25a5 5 0 1 0 10 0a5 5 0 1 0 -10 0ZM78 55a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM48 87a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM7 58a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" />,
-  titans: <path d="M4 50a46 46 0 1 0 92 0a46 46 0 1 0 -92 0ZM12 50a38 38 0 1 0 76 0a38 38 0 1 0 -76 0ZM17 50a33 33 0 1 0 66 0a33 33 0 1 0 -66 0ZM24 50a26 26 0 1 0 52 0a26 26 0 1 0 -52 0ZM41 0 59 0 59 25 41 25ZM41 75 59 75 59 100 41 100ZM26 50a24 24 0 1 0 48 0a24 24 0 1 0 -48 0Z" />,
-  vuilraith: <path d="M42 4.7 56.5 20.7 76.4 12.3 75.3 33.9 95.3 42 79.3 56.5 87.7 76.4 66.1 75.3 58 95.3 43.5 79.3 23.6 87.7 24.7 66.1 4.7 58 20.7 43.5 12.3 23.6 33.9 24.7ZM21 54a23 23 0 1 0 46 0a23 23 0 1 0 -46 0ZM55 40a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z" />,
-  keleres: <path d="M16 48a34 34 0 1 0 68 0a34 34 0 1 0 -68 0ZM30 48a20 20 0 1 0 40 0a20 20 0 1 0 -40 0ZM40 48a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM44 4 56 4 54 26 46 26ZM43 74 57 74 53 96 47 96Z" />,
-  crimson: <path d="M 12 34 C 14 14 30 4 42 18 C 48 25 52 26 58 20 C 68 10 80 8 88 18 C 82 32 70 46 56 46 C 46 46 40 36 32 40 C 24 44 16 44 12 34ZM 88 66 C 86 86 70 96 58 82 C 52 75 48 74 42 80 C 32 90 20 92 12 82 C 18 68 30 54 44 54 C 54 54 60 64 68 60 C 76 56 84 56 88 66ZM75 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM11 88a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" />,
-  deepwrought: <path d="M49.7 46.6 44.6 49.6 44.6 50.8 46.9 50.4 46.8 52.9 43.4 54.2 43 88 44.6 89.5 52.3 90 55.2 89.5 56.5 87.1 56.1 54.2 54.2 48.3ZM51 33.8 48 36.8 47.7 39 48.1 41 49.4 42.5 51.8 43.8 54.2 43.8 55.7 42.9 57.7 40.4 58 39.1 57.9 36.5 55.2 34ZM37.4 10.3 23 18.9 24.3 20.8 21.5 20.3 16.8 25.2 10.3 39 9 53.6 12.3 65.6 19.2 76 29.4 84.5 38.4 87.5 39.3 16.5ZM60.7 10 59.7 86 62.1 88.1 74.4 81.9 84.5 71.1 89.7 59.9 91 47.5 88.7 35 80.7 22 71.1 14.3Z" />,
-  firmament: <path d="M16 50a34 34 0 1 0 68 0a34 34 0 1 0 -68 0ZM35 24a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM53.4 31.6a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM61 50a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM53.4 68.4a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM35 76a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM16.6 68.4a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM9 50a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM16.6 31.6a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM35 50a15 15 0 1 0 30 0a15 15 0 1 0 -30 0Z" />,
-  lastbastion: <path d="M67.6 6.4 75.2 24.3 93.3 31.6 86 49.7 93.6 67.6 75.7 75.2 68.4 93.3 50.3 86 32.4 93.6 24.8 75.7 6.7 68.4 14 50.3 6.4 32.4 24.3 24.8 31.6 6.7 49.7 14ZM6 20 20 6 94 80 80 94ZM49 36a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM57 33a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM21 64a15 15 0 1 0 30 0a15 15 0 1 0 -30 0ZM23 67a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z" />,
-  ralnel: <path d="M50 8 64 36 50 58 36 36ZM22 44 36 40 50 70 64 40 78 44 50 94Z" />,
-};
+/* ---------- faction art and icons ----------
+   The official faction icons and the character painting off each faction
+   sheet's back. tools/build.js inlines them as FACTION_ICON and FACTION_ART
+   from assets/, which tools/assets.py generates. At start-up the data URIs
+   become blob URLs: short attributes in the DOM, and one decoded image per
+   faction however many places show it. */
+function blobify(map) {
+  const out = {};
+  for (const k of Object.keys(map || {})) {
+    out[k] = map[k];
+    try {
+      const comma = map[k].indexOf(",");
+      const mime = map[k].slice(5, map[k].indexOf(";"));
+      const bin = atob(map[k].slice(comma + 1));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      out[k] = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    } catch (e) { /* keep the data URI */ }
+  }
+  return out;
+}
+const FICON = blobify(typeof FACTION_ICON !== "undefined" ? FACTION_ICON : {});
+const FART = blobify(typeof FACTION_ART !== "undefined" ? FACTION_ART : {});
+const ART_RATIO = 520 / 808;
 
-/* `width` is accepted and ignored: the sigils are filled silhouettes now, not
-   strokes, and call sites still pass the old stroke weight. */
-function Sigil({ id, size = 40, color = "currentColor", width, style }) {
-  const glyph = SIGILS[id];
+/* Decoded copies for the dial, which draws on a canvas. Created lazily so a
+   headless test never constructs an Image. */
+const ICON_IMG = {};
+function iconImage(id, onload) {
+  if (typeof Image === "undefined" || !FICON[id]) return null;
+  let im = ICON_IMG[id];
+  if (!im) {
+    im = new Image();
+    im.decoding = "async";
+    im.src = FICON[id];
+    ICON_IMG[id] = im;
+  }
+  if (!(im.complete && im.naturalWidth) && onload) im.addEventListener("load", onload, { once: true });
+  return im.complete && im.naturalWidth ? im : null;
+}
+
+/* The faction's icon. `color` is the player's plastic: it reads as a soft
+   halo, so a row of icons still says who is who. Muted colours (the dim and
+   faint greys used for "not chosen") desaturate it instead. `width` is a
+   leftover from the drawn sigils' stroke weight, accepted and ignored. */
+function Sigil({ id, size = 40, color, width, style }) {
+  const src = FICON[id];
+  const muted = color === T.dim || color === T.faint;
+  const glow = color && !muted && /^#/.test(color)
+    ? `drop-shadow(0 0 ${Math.max(1.5, size * 0.09).toFixed(1)}px ${hexA(color, 0.75)})`
+    : "none";
+  if (!src) {
+    return <span aria-hidden="true" style={{ display: "block", flex: "none", width: size, height: size, borderRadius: 99, border: `1px dashed ${T.faint}`, ...style }} />;
+  }
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} style={{ display: "block", flex: "none", ...style }} aria-hidden="true">
-      <g fill={color} fillRule="evenodd" stroke="none">
-        {glyph || <circle cx="50" cy="50" r="30" />}
-      </g>
-    </svg>
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      width={size}
+      height={size}
+      style={{
+        display: "block", flex: "none", width: size, height: size, objectFit: "contain",
+        filter: muted ? "grayscale(1) brightness(0.8)" : glow,
+        opacity: muted && color === T.faint ? 0.6 : 1,
+        transition: "filter 240ms, opacity 240ms",
+        ...style,
+      }}
+    />
+  );
+}
+
+/* The character painting off a faction's sheet. */
+function FactionArt({ id, style, className, dim }) {
+  const src = FART[id];
+  return (
+    <div
+      className={className}
+      aria-hidden="true"
+      style={{
+        backgroundColor: (factionOf(id) || {}).c || T.hullSolid,
+        backgroundImage: src ? `url("${src}")` : undefined,
+        backgroundSize: "cover", backgroundPosition: "center top",
+        filter: dim ? "grayscale(0.85) brightness(0.55)" : undefined,
+        ...style,
+      }}
+    />
   );
 }
 
 /* ============================================================
    CREST
-   The sigil set into a hex badge, in the board's own tile shape.
-   The fill is the faction's house colour, the rim is the player's
-   plastic, so a crest says who AND what at a glance. A plain Sigil
-   is still the right call anywhere small or dense; the crest is for
-   the places the eye actually lands.
+   The faction icon set into a hex badge, in the board's own tile shape.
+   The plate glows in the faction's house colour, the rim is the player's
+   plastic, so a crest says who AND what at a glance. A plain Sigil is
+   still the right call anywhere small or dense; the crest is for the
+   places the eye actually lands.
    ============================================================ */
 const HEX_PTS = (r, cx = 50, cy = 50) =>
   [90, 150, 210, 270, 330, 30]
@@ -204,7 +246,7 @@ const HEX_PTS = (r, cx = 50, cy = 50) =>
 
 const CREST_PLATE = 40;   // plate circumradius, in the 0-100 viewBox
 const CREST_RING = 48;    // the state ring that sits outside it
-const CREST_SIGIL = 0.56; // sigil scale; tools/sigilfit.py proves it fits
+const CREST_ICON = 54;    // icon box, inside the plate's 69-unit inscribed width
 
 function Crest({ factionId, color, size = 56, state, dim, style }) {
   const f = factionOf(factionId);
@@ -212,19 +254,21 @@ function Crest({ factionId, color, size = 56, state, dim, style }) {
   const rim = color || T.amber;
   const gid = `crest-${factionId || "x"}`;
   const plate = HEX_PTS(CREST_PLATE);
+  const src = FICON[factionId];
+  const io = 50 - CREST_ICON / 2;
   return (
     <svg
       viewBox="0 0 100 100"
       width={size}
       height={size}
-      style={{ display: "block", flex: "none", opacity: dim ? 0.45 : 1, overflow: "visible", ...style }}
+      style={{ display: "block", flex: "none", opacity: dim ? 0.45 : 1, overflow: "visible", transition: "opacity 240ms", ...style }}
       aria-hidden="true"
     >
       <defs>
-        <radialGradient id={gid} cx="50%" cy="32%" r="74%">
-          <stop offset="0%" stopColor={house} stopOpacity="0.95" />
-          <stop offset="56%" stopColor={house} stopOpacity="0.46" />
-          <stop offset="100%" stopColor="#05080f" stopOpacity="0.96" />
+        <radialGradient id={gid} cx="50%" cy="38%" r="70%">
+          <stop offset="0%" stopColor={house} stopOpacity="0.9" />
+          <stop offset="60%" stopColor={house} stopOpacity="0.32" />
+          <stop offset="100%" stopColor="#04070e" stopOpacity="0.98" />
         </radialGradient>
       </defs>
 
@@ -238,30 +282,26 @@ function Crest({ factionId, color, size = 56, state, dim, style }) {
       )}
       {state === "next" && (
         <polygon
+          className="ti4-ring-march"
           points={HEX_PTS(CREST_RING)}
           fill="none" stroke={T.amber} strokeWidth="2.5" strokeLinejoin="round"
           strokeDasharray="7 6" opacity="0.7"
         />
       )}
 
+      <polygon points={plate} fill="#04070e" />
       <polygon points={plate} fill={`url(#${gid})`} />
       {/* rim, in the player's plastic */}
-      <polygon points={plate} fill="none" stroke={rim} strokeWidth="3.5" strokeLinejoin="round" opacity="0.9" />
+      <polygon points={plate} fill="none" stroke={rim} strokeWidth="3.5" strokeLinejoin="round" opacity="0.92" />
       {/* a light catching the top edge, so the plate reads as material */}
       <polyline
         points={plate.split(" ").slice(0, 3).join(" ")}
-        fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.18"
+        fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.2"
       />
 
-      <g
-        transform={`translate(50 50) scale(${CREST_SIGIL}) translate(-50 -50)`}
-        fill={T.ice}
-        fillRule="evenodd"
-        stroke="none"
-        opacity="0.96"
-      >
-        {SIGILS[factionId] || <circle cx="50" cy="50" r="30" />}
-      </g>
+      {src
+        ? <image href={src} x={io} y={io} width={CREST_ICON} height={CREST_ICON} preserveAspectRatio="xMidYMid meet" style={dim ? { filter: "grayscale(1)" } : undefined} />
+        : <circle cx="50" cy="50" r="14" fill="none" stroke={T.faint} strokeDasharray="4 4" />}
     </svg>
   );
 }
@@ -1769,8 +1809,6 @@ function commanderTotals(archive) {
 function GlobalStyle() {
   return (
     <style>{`
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
-
 *, *::before, *::after { box-sizing: border-box; }
 .ti4-root {
   -webkit-tap-highlight-color: transparent;
@@ -1799,12 +1837,92 @@ function GlobalStyle() {
 .ti4-scroll::-webkit-scrollbar-track { background: transparent; }
 .ti4-scroll::-webkit-scrollbar-thumb { background: rgba(201,162,75,0.24); border-radius: 99px; }
 
+/* ---------- motion ----------
+   One vocabulary for the whole console. Entrances ease out hard and land
+   softly; anything you touch answers with a little spring. Every effect is
+   transform or opacity, so the GPU carries it and the galaxy keeps its
+   frame rate. */
+:root {
+  --e-out: cubic-bezier(.16, 1, .3, 1);
+  --e-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --e-soft: cubic-bezier(.22, 1.2, .36, 1);
+  --e-inout: cubic-bezier(.65, 0, .35, 1);
+}
+
+/* Press: every enabled button sinks under the finger and springs back. Set
+   by a delegated pointer handler (iOS only honours :active with a touch
+   listener), and on the individual scale property so it composes with any
+   inline transform a button already has. */
+/* !important so it wins over the odd inline transition, which would
+   otherwise drop scale from the list and make the press snap. */
+.ti4-root button {
+  scale: 1;
+  transition: scale 460ms var(--e-spring), transform 320ms var(--e-out), background-color 240ms, border-color 240ms,
+    color 240ms, box-shadow 280ms, opacity 240ms, filter 220ms !important;
+}
+.ti4-root button.ti4-down:not(:disabled) {
+  scale: var(--press, .96); filter: brightness(1.14);
+  transition: scale 90ms ease-out, transform 320ms var(--e-out), background-color 240ms, border-color 240ms,
+    color 240ms, box-shadow 280ms, opacity 240ms, filter 90ms !important;
+}
+@media (hover: hover) {
+  .ti4-root button:not(:disabled):hover { filter: brightness(1.08); }
+}
+
+/* Ripple: light spreading from the exact point of contact. */
+.ti4-ripple-host { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 3; }
+.ti4-ripple {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,250,235,.42) 0%, rgba(255,250,235,.14) 45%, rgba(255,250,235,0) 70%);
+  transform: translate(-50%, -50%) scale(0); mix-blend-mode: screen;
+  animation: ti4-ripple 640ms var(--e-out) forwards;
+}
+@keyframes ti4-ripple { 60% { opacity: 1; } to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+
+/* A slow band of light across gold, the way polished metal catches a lamp. */
+.ti4-sheen { position: relative; overflow: hidden; isolation: isolate; }
+.ti4-sheen::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, rgba(255,255,255,0) 38%, rgba(255,253,240,.55) 50%, rgba(255,255,255,0) 62%);
+  background-size: 260% 100%; background-repeat: no-repeat; background-position: 160% 0;
+  mix-blend-mode: soft-light; animation: ti4-sheen 6.5s var(--e-inout) 1.2s infinite;
+}
+@keyframes ti4-sheen { 0% { background-position: 160% 0; } 22%, 100% { background-position: -60% 0; } }
+.ti4-sheen-text {
+  background-image: linear-gradient(105deg, rgba(255,255,255,0) 42%, rgba(255,251,236,.95) 50%, rgba(255,255,255,0) 58%), var(--gold);
+  background-size: 300% 100%, 100% 100%; background-repeat: no-repeat;
+  background-position: 150% 0, 0 0;
+  animation: ti4-sheen-text 7.5s var(--e-inout) 1.6s infinite;
+}
+@keyframes ti4-sheen-text { 0% { background-position: 150% 0, 0 0; } 26%, 100% { background-position: -50% 0, 0 0; } }
+
+/* Entrances. --d staggers siblings. */
+.ti4-in { animation: ti4-in 720ms var(--e-out) var(--d, 0ms) both; }
+.ti4-in-scale { animation: ti4-in-scale 620ms var(--e-soft) var(--d, 0ms) both; }
+.ti4-in-left { animation: ti4-in-left 560ms var(--e-out) var(--d, 0ms) both; }
+.ti4-in-fade { animation: ti4-fade 520ms ease-out var(--d, 0ms) both; }
+@keyframes ti4-in { from { opacity: 0; transform: translateY(22px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes ti4-in-scale { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: none; } }
+@keyframes ti4-in-left { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@keyframes ti4-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Cards dealt onto the table, one after another. */
+.ti4-deal { animation: ti4-deal 760ms var(--e-soft) var(--d, 0ms) both; transform-origin: 50% 120%; }
+@keyframes ti4-deal {
+  from { opacity: 0; transform: translateY(-46px) rotate(-9deg) scale(.82); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Numbers that change pop, so a scored point is noticed across the table. */
+.ti4-num-pop { display: inline-block; animation: ti4-num-pop 560ms var(--e-spring) both; }
+@keyframes ti4-num-pop { from { transform: scale(1.75); color: ${T.amberHi}; text-shadow: 0 0 18px rgba(233,209,145,.9); } to { transform: none; } }
+
 @keyframes ti4-breathe {
   0%, 100% { box-shadow: 0 0 0 1px ${T.amber}, 0 0 40px -8px rgba(201,162,75,0.6); }
   50%      { box-shadow: 0 0 0 1px ${T.amberHi}, 0 0 64px -6px rgba(233,209,145,0.8); }
 }
 @keyframes ti4-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes ti4-toast { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes ti4-toast { from { opacity: 0; transform: translate(-50%, 18px) scale(.94); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes ti4-pop { from { opacity: 0; transform: scale(.72); } to { opacity: 1; transform: scale(1); } }
 .ti4-breathe { animation: ti4-breathe 3.6s ease-in-out infinite; }
 @keyframes ti4-breathe-soft {
@@ -1812,24 +1930,349 @@ function GlobalStyle() {
   50%      { box-shadow: 0 0 0 7px rgba(201,162,75,0); }
 }
 .ti4-breathe-soft { animation: ti4-breathe-soft 2.6s ease-out infinite; }
+@keyframes ti4-breathe-energy {
+  0%, 100% { box-shadow: 0 12px 30px rgba(70,214,230,.22), 0 0 0 0 rgba(70,214,230,.45), inset 0 1px 0 rgba(255,255,255,.4); }
+  50%      { box-shadow: 0 12px 34px rgba(70,214,230,.34), 0 0 0 10px rgba(70,214,230,0), inset 0 1px 0 rgba(255,255,255,.4); }
+}
+.ti4-breathe-energy { animation: ti4-breathe-energy 2.2s ease-out infinite; }
 @keyframes ti4-ring-pulse {
   0%, 100% { opacity: 1; stroke-width: 3; }
   50%      { opacity: 0.45; stroke-width: 2; }
 }
 .ti4-ring-pulse { animation: ti4-ring-pulse 2.4s ease-in-out infinite; }
+.ti4-ring-march { animation: ti4-march 1.6s linear infinite; }
+@keyframes ti4-march { to { stroke-dashoffset: -26; } }
 .ti4-rise { animation: ti4-rise 280ms ease-out both; }
-.ti4-toast { animation: ti4-toast 190ms ease-out both; }
+.ti4-toast { animation: ti4-toast 420ms var(--e-spring) both; }
 .ti4-pop { animation: ti4-pop 500ms cubic-bezier(.2,1.3,.4,1) both; }
+.ti4-float { animation: ti4-float 6s ease-in-out infinite; }
+@keyframes ti4-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.ti4-spin-slow { animation: ti4-spin 60s linear infinite; }
+@keyframes ti4-spin { to { transform: rotate(1turn); } }
+
+/* Modal: the veil fades, the panel lifts into place. */
+.ti4-veil { animation: ti4-fade 260ms ease-out both; }
+.ti4-modal { animation: ti4-modal 520ms var(--e-soft) both; }
+@keyframes ti4-modal { from { opacity: 0; transform: translateY(26px) scale(.94); } to { opacity: 1; transform: none; } }
+
+/* A checkbox tick draws itself. */
+.ti4-tick path { stroke-dasharray: 48; stroke-dashoffset: 48; animation: ti4-tick 360ms var(--e-out) 60ms forwards; }
+@keyframes ti4-tick { to { stroke-dashoffset: 0; } }
+.ti4-check-on { animation: ti4-check 460ms var(--e-spring) both; }
+@keyframes ti4-check { from { transform: scale(.6); } to { transform: none; } }
+
+/* The turn passing to a seat. */
+.ti4-seat-on { animation: ti4-seat-on 700ms var(--e-spring) both; }
+@keyframes ti4-seat-on { 0% { filter: brightness(1); } 30% { filter: brightness(1.7) drop-shadow(0 0 14px rgba(233,209,145,.7)); } 100% { filter: none; } }
+.ti4-menu-glyph svg, .ti4-menu-chev { transition: transform 620ms var(--e-spring); }
+.ti4-menu-card.ti4-down .ti4-menu-glyph svg { transform: rotate(-14deg) scale(1.14); }
+.ti4-menu-card.ti4-down .ti4-menu-chev { transform: translateX(6px); }
+@media (hover: hover) {
+  .ti4-menu-card:hover .ti4-menu-glyph svg { transform: rotate(-8deg) scale(1.08); }
+  .ti4-menu-card:hover .ti4-menu-chev { transform: translateX(4px); }
+}
+.ti4-draw { animation: ti4-draw 1800ms var(--e-out) var(--d, 300ms) both; }
+@keyframes ti4-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.ti4-grow { transform-origin: left center; animation: ti4-grow 1300ms var(--e-out) var(--d, 300ms) both; }
+@keyframes ti4-grow { from { transform: scaleX(0); } to { transform: none; } }
+.ti4-watermark::before {
+  content: attr(data-n); position: absolute; right: 12px; top: -20px; pointer-events: none;
+  font-family: 'Cinzel', Georgia, serif; font-size: 120px; font-weight: 700; line-height: 1;
+  color: var(--wm); opacity: .09;
+}
+.ti4-shock { position: absolute; inset: 0; border-radius: 50%; border: 2px solid ${T.amberHi}; pointer-events: none; animation: ti4-shock 900ms var(--e-out) both; }
+@keyframes ti4-shock { from { transform: scale(.5); opacity: .95; } to { transform: scale(2.4); opacity: 0; } }
+
+/* Art arriving behind the active player. */
+.ti4-art-in { animation: ti4-art-in 1100ms var(--e-out) both; }
+@keyframes ti4-art-in { from { opacity: 0; transform: scale(1.12); } to { opacity: 1; transform: none; } }
+.ti4-kenburns { animation: ti4-kenburns 24s ease-in-out infinite alternate; }
+@keyframes ti4-kenburns { from { transform: scale(1.02) translateY(0); } to { transform: scale(1.1) translateY(-3%); } }
+
+/* ---------- the phase curtain ---------- */
+.ti4-curtain { animation: ti4-curtain 2300ms var(--e-inout) both; }
+@keyframes ti4-curtain { 0% { opacity: 0; } 12% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+.ti4-curtain-line { animation: ti4-curtain-line 1100ms var(--e-out) 80ms both; }
+@keyframes ti4-curtain-line { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+.ti4-curtain-title { animation: ti4-curtain-title 1500ms var(--e-out) 120ms both; }
+@keyframes ti4-curtain-title { from { opacity: 0; letter-spacing: .5em; filter: blur(8px); } to { opacity: 1; letter-spacing: .12em; filter: blur(0); } }
+
+/* ---------- the draft reveal ---------- */
+.ti4-reveal-veil { animation: ti4-fade 460ms ease-out 180ms both; }
+.ti4-rays {
+  animation: ti4-fade 1000ms ease-out 1000ms both, ti4-spin 70s linear infinite;
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0,0,0,.45) 34%, transparent 72%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0,0,0,.45) 34%, transparent 72%);
+}
+.ti4-card-enter { animation: ti4-card-enter 680ms var(--e-soft) var(--d, 260ms) both; }
+@keyframes ti4-card-enter {
+  from { opacity: 0; transform: perspective(1200px) translateY(170px) scale(.4) rotateX(32deg); }
+  to { opacity: 1; transform: perspective(1200px); }
+}
+.ti4-card-flip { transform-style: preserve-3d; -webkit-transform-style: preserve-3d; animation: ti4-card-flip 980ms cubic-bezier(.55,0,.25,1) 800ms both; }
+@keyframes ti4-card-flip {
+  0% { transform: rotateY(180deg); }
+  72% { transform: rotateY(-9deg); }
+  86% { transform: rotateY(3deg); }
+  100% { transform: rotateY(0); }
+}
+.ti4-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.ti4-face-back { transform: rotateY(180deg); }
+.ti4-card-tilt { transition: transform 600ms var(--e-out); will-change: transform; }
+.ti4-foil {
+  background: linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,240,200,.38) 44%, rgba(160,230,255,.30) 50%, rgba(255,160,230,.24) 56%, rgba(255,255,255,0) 70%);
+  background-size: 300% 300%; mix-blend-mode: color-dodge; opacity: .9;
+  animation: ti4-foil 1600ms var(--e-inout) var(--foil, 1520ms) both;
+}
+@keyframes ti4-foil { from { background-position: 100% 100%; opacity: 0; } 20% { opacity: .9; } to { background-position: 0% 0%; opacity: 0; } }
+.ti4-flash { animation: ti4-flash 1000ms ease-out 1180ms both; }
+@keyframes ti4-flash { 0% { opacity: 0; } 12% { opacity: .85; } 100% { opacity: 0; } }
+.ti4-spark { position: absolute; left: 50%; top: 50%; width: var(--s, 6px); height: var(--s, 6px); margin: calc(var(--s, 6px) / -2); border-radius: 50%; opacity: 0;
+  animation: ti4-spark var(--t, 1100ms) var(--e-out) calc(1220ms + var(--d, 0ms)) both; }
+@keyframes ti4-spark {
+  0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--r)) scale(.2); }
+}
+.ti4-stamp { animation: ti4-stamp 640ms var(--e-spring) 1420ms both; }
+@keyframes ti4-stamp { from { opacity: 0; transform: scale(2.4) rotate(-14deg); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+.ti4-stamp-ring { animation: ti4-shock-late 1000ms var(--e-out) 1560ms both; }
+/* invisible while it waits its turn, unlike a plain shock ring */
+@keyframes ti4-shock-late { 0% { transform: scale(.5); opacity: 0; } 1% { opacity: .95; } 100% { transform: scale(2.4); opacity: 0; } }
+.ti4-name-in { animation: ti4-name-in 1100ms var(--e-out) 1520ms both; }
+@keyframes ti4-name-in { from { opacity: 0; letter-spacing: .42em; filter: blur(6px); } to { opacity: 1; letter-spacing: .04em; filter: blur(0); } }
+.ti4-late { animation: ti4-in 700ms var(--e-out) var(--d, 1760ms) both; }
+/* Tap the reveal to skip straight to the end of it. */
+.ti4-skip .ti4-reveal-veil, .ti4-skip .ti4-card-enter, .ti4-skip .ti4-card-flip, .ti4-skip .ti4-foil, .ti4-skip .ti4-stamp,
+.ti4-skip .ti4-name-in, .ti4-skip .ti4-late, .ti4-skip .ti4-flash, .ti4-skip .ti4-spark, .ti4-skip .ti4-stamp-ring {
+  animation-delay: 0ms !important; animation-duration: 1ms !important;
+}
+.ti4-skip .ti4-rays { animation-delay: 0ms, 0ms !important; }
+
+/* Picking from a dealt hand. */
+.ti4-pick { transition: transform 420ms var(--e-spring), filter 360ms, opacity 360ms, box-shadow 360ms; }
+.ti4-locked-stamp { animation: ti4-stamp-quick 520ms var(--e-spring) both; }
+@keyframes ti4-stamp-quick { from { opacity: 0; transform: translate(-50%, -50%) scale(2) rotate(-18deg); } to { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg); } }
+
+/* The ribbon of factions on the home screen. */
+.ti4-marquee { animation: ti4-marquee var(--dur, 90s) linear infinite; }
+@keyframes ti4-marquee { to { transform: translateX(-50%); } }
+
+/* Confetti for the winner. */
+.ti4-confetti { position: absolute; top: -12px; width: 8px; height: 13px; border-radius: 2px; opacity: 0;
+  animation: ti4-confetti var(--t, 3.2s) cubic-bezier(.2,.6,.4,1) var(--d, 0ms) both; }
+@keyframes ti4-confetti {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0); }
+  8% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--x), 105vh, 0) rotate(var(--rot)); }
+}
+
+/* ---------- screen transitions ----------
+   View Transitions where the browser has them (Safari 18 and on): the old
+   screen recedes and blurs while the new one settles in. The galaxy is part
+   of the root and simply stays put underneath. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-group(screen) { animation-duration: 560ms; }
+html[data-nav="forward"]::view-transition-old(screen) { animation: ti4-vt-out-fwd 300ms cubic-bezier(.4,0,1,1) both; }
+html[data-nav="forward"]::view-transition-new(screen) { animation: ti4-vt-in-fwd 560ms var(--e-out) 70ms both; }
+html[data-nav="back"]::view-transition-old(screen) { animation: ti4-vt-out-back 300ms cubic-bezier(.4,0,1,1) both; }
+html[data-nav="back"]::view-transition-new(screen) { animation: ti4-vt-in-back 560ms var(--e-out) 70ms both; }
+html[data-nav="fade"]::view-transition-old(screen) { animation: ti4-vt-fade-out 200ms ease-in both; }
+html[data-nav="fade"]::view-transition-new(screen) { animation: none; }
+@keyframes ti4-vt-out-fwd { to { opacity: 0; transform: scale(.93); filter: blur(5px); } }
+@keyframes ti4-vt-in-fwd { from { opacity: 0; transform: scale(1.06); filter: blur(6px); } }
+@keyframes ti4-vt-out-back { to { opacity: 0; transform: scale(1.06); filter: blur(5px); } }
+@keyframes ti4-vt-in-back { from { opacity: 0; transform: scale(.94); filter: blur(6px); } }
+@keyframes ti4-vt-fade-out { to { opacity: 0; } }
+/* Without View Transitions a new screen still rises in. */
+.ti4-screen-in { animation: ti4-in 560ms var(--e-out) both; }
 
 @media (prefers-reduced-motion: reduce) {
   .ti4-breathe { animation: none; box-shadow: 0 0 0 1px ${T.amberHi}, 0 0 34px -6px rgba(201,162,75,0.5); }
   .ti4-breathe-soft { animation: none; box-shadow: 0 0 0 3px rgba(201,162,75,0.3); }
-  .ti4-ring-pulse { animation: none; }
-  .ti4-rise, .ti4-toast, .ti4-pop { animation: none; }
+  .ti4-breathe-energy, .ti4-ring-pulse, .ti4-ring-march, .ti4-float, .ti4-spin-slow, .ti4-kenburns, .ti4-marquee, .ti4-sheen::after { animation: none; }
+  .ti4-rise, .ti4-toast, .ti4-pop, .ti4-in, .ti4-in-scale, .ti4-in-left, .ti4-in-fade, .ti4-deal, .ti4-num-pop,
+  .ti4-veil, .ti4-modal, .ti4-check-on, .ti4-seat-on, .ti4-art-in, .ti4-card-enter, .ti4-card-flip, .ti4-stamp,
+  .ti4-name-in, .ti4-late, .ti4-locked-stamp, .ti4-screen-in, .ti4-curtain-line, .ti4-curtain-title { animation-duration: 1ms; animation-delay: 0ms; }
+  .ti4-tick path { animation: none; stroke-dashoffset: 0; }
+  .ti4-draw, .ti4-grow { animation: none; }
+  .ti4-rays, .ti4-foil, .ti4-flash, .ti4-spark, .ti4-shock, .ti4-stamp-ring, .ti4-confetti, .ti4-ripple { display: none; }
+  .ti4-sheen-text { animation: none; }
+  .ti4-root button, .ti4-pick { transition: none; }
 }
     `}</style>
   );
 }
+
+/* ============================================================
+   MOTION RUNTIME
+   ============================================================ */
+const VT_SUPPORTED = typeof document !== "undefined" && typeof document.startViewTransition === "function";
+const reducedMotion = () =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* Change screens inside a View Transition when the browser has them: the
+   update is flushed synchronously so the browser can snapshot either side.
+   Anywhere else, including the test harness, it is a plain call. */
+function transition(update, kind = "forward") {
+  const doc = typeof document !== "undefined" ? document : null;
+  const flush = typeof ReactDOM !== "undefined" && ReactDOM && ReactDOM.flushSync;
+  if (!doc || typeof doc.startViewTransition !== "function" || !flush || reducedMotion()) { update(); return; }
+  const root = doc.documentElement;
+  let ran = false;
+  try {
+    root.dataset.nav = kind;
+    const vt = doc.startViewTransition(() => { ran = true; flush(update); });
+    const clear = () => { if (root.dataset.nav === kind) delete root.dataset.nav; };
+    vt.finished.then(clear, clear);
+  } catch (e) {
+    if (!ran) update();
+  }
+}
+
+/* Touch feedback for every button in the app, from one delegated listener:
+   the press scale (iOS ignores :active without a touch handler) and a ripple
+   of light from the point of contact. Pure DOM, no React state, so a press
+   never costs a render. */
+function useTouchFeedback() {
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
+    const down = (e) => {
+      const b = e.target && e.target.closest ? e.target.closest("button") : null;
+      if (!b || b.disabled) return;
+      const r = b.getBoundingClientRect();
+      b.style.setProperty("--press", r.width > 420 ? "0.985" : r.width > 200 ? "0.97" : "0.93");
+      b.classList.add("ti4-down");
+      if (reducedMotion() || b.hasAttribute("data-noripple")) return;
+      if (getComputedStyle(b).position === "static") b.style.position = "relative";
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      const d = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+      const host = document.createElement("span");
+      host.className = "ti4-ripple-host";
+      const dot = document.createElement("span");
+      dot.className = "ti4-ripple";
+      dot.style.cssText = `width:${d}px;height:${d}px;left:${x}px;top:${y}px`;
+      host.appendChild(dot);
+      b.appendChild(host);
+      const gone = () => { if (host.parentNode) host.parentNode.removeChild(host); };
+      dot.addEventListener("animationend", gone, { once: true });
+      setTimeout(gone, 1200);
+    };
+    const up = () => {
+      document.querySelectorAll(".ti4-down").forEach((el) => el.classList.remove("ti4-down"));
+    };
+    document.addEventListener("pointerdown", down, { passive: true });
+    document.addEventListener("pointerup", up, { passive: true });
+    document.addEventListener("pointercancel", up, { passive: true });
+    window.addEventListener("blur", up);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("pointerup", up);
+      document.removeEventListener("pointercancel", up);
+      window.removeEventListener("blur", up);
+    };
+  }, []);
+}
+
+/* A tiny synthesiser for the draft, so the dial clicks past each slice and
+   a reveal lands with a chord. Nothing is loaded: every sound is made on the
+   spot. The audio session is "ambient", so the iPad's silent switch mutes
+   it. Only the draft makes a sound, and it has its own toggle. */
+const Sound = (() => {
+  let ctx = null;
+  let enabled = true;
+  let lastTick = 0;
+  let noiseBuf = null;
+  const AC = () => (typeof window !== "undefined" ? window.AudioContext || window.webkitAudioContext : null);
+  function ac() {
+    if (!enabled || !AC()) return null;
+    if (!ctx) {
+      try {
+        if (typeof navigator !== "undefined" && navigator.audioSession) navigator.audioSession.type = "ambient";
+        ctx = new (AC())();
+      } catch (e) { return null; }
+    }
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    return ctx;
+  }
+  function out(c, peak) {
+    const g = c.createGain();
+    g.gain.value = peak;
+    g.connect(c.destination);
+    return g;
+  }
+  function tone(c, freq, at, attack, decay, peak, type = "sine", glideTo) {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, at);
+    if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, at + attack + decay);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(peak, at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
+    o.connect(g);
+    g.connect(c.destination);
+    o.start(at);
+    o.stop(at + attack + decay + 0.05);
+  }
+  function noise(c, at, dur, peak, f0, f1, q = 1.2) {
+    if (!noiseBuf) {
+      noiseBuf = c.createBuffer(1, c.sampleRate * 1.5, c.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = c.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, at);
+    f.frequency.exponentialRampToValueAtTime(f1, at + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(peak, at + dur * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    src.connect(f); f.connect(g); g.connect(c.destination);
+    src.start(at);
+    src.stop(at + dur + 0.05);
+  }
+  return {
+    get on() { return enabled; },
+    set(v) { enabled = !!v; if (!enabled && ctx && ctx.state === "running") ctx.suspend().catch(() => {}); },
+    unlock() { ac(); },
+    tick(pitch = 1) {
+      const c = ac();
+      if (!c) return;
+      const t = c.currentTime;
+      if (t - lastTick < 0.03) return;
+      lastTick = t;
+      tone(c, 2300 * pitch, t, 0.001, 0.03, 0.05, "triangle");
+      tone(c, 900 * pitch, t, 0.001, 0.02, 0.03, "square");
+    },
+    whoosh() {
+      const c = ac();
+      if (!c) return;
+      noise(c, c.currentTime, 0.75, 0.16, 260, 3200, 0.9);
+    },
+    reveal() {
+      const c = ac();
+      if (!c) return;
+      const t = c.currentTime;
+      tone(c, 62, t, 0.005, 1.1, 0.22, "sine", 44);
+      noise(c, t, 0.5, 0.08, 4000, 900, 0.7);
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        tone(c, f, t + 0.05 + i * 0.045, 0.01, 1.7 - i * 0.15, 0.045, i % 2 ? "triangle" : "sine");
+      });
+    },
+    lock() {
+      const c = ac();
+      if (!c) return;
+      const t = c.currentTime;
+      tone(c, 880, t, 0.004, 0.18, 0.05, "triangle");
+      tone(c, 1318.5, t + 0.07, 0.004, 0.3, 0.05, "sine");
+    },
+  };
+})();
 
 /* ============================================================
    UI PRIMITIVES
@@ -1851,6 +2294,8 @@ const ICONS = {
   diamond: <path d="M30 15 45 30 30 45 15 30Z" fill="currentColor" stroke="none" />,
   diamondOpen: <path d="M30 15 45 30 30 45 15 30Z" />,
   clock: <><circle cx="30" cy="30" r="20" /><path d="M30 17v14l10 6" /></>,
+  soundOn: <><path d="M10 24h9l12-10v32L19 36h-9Z" fill="currentColor" stroke="none" /><path d="M39 22a11 11 0 0 1 0 16" /><path d="M45 16a19 19 0 0 1 0 28" /></>,
+  soundOff: <><path d="M10 24h9l12-10v32L19 36h-9Z" fill="currentColor" stroke="none" /><path d="M40 23l12 14" /><path d="M52 23 40 37" /></>,
   battle: <><path d="M17 43 45 15" /><path d="M13 36l11 11" /><path d="M11 49l5-5" /><path d="M43 43 15 15" /><path d="M36 47l11-11" /><path d="M49 49l-5-5" /></>,
 };
 
@@ -1864,6 +2309,43 @@ function Icon({ name, size = 18, color = "currentColor", width = 5, style }) {
   );
 }
 
+/* The draft's sound switch, remembered on this device. */
+function SoundToggle() {
+  const [on, setOn] = useState(Sound.on);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r = window.storage && (await window.storage.get("ti4:sound:v1"));
+        if (alive && r && (r.value === "0" || r.value === "1")) { Sound.set(r.value === "1"); setOn(r.value === "1"); }
+      } catch (e) { /* default on */ }
+    })();
+    return () => { alive = false; };
+  }, []);
+  const flip = () => {
+    const next = !on;
+    Sound.set(next);
+    setOn(next);
+    if (next) { Sound.unlock(); Sound.tick(); }
+    try { if (window.storage) window.storage.set("ti4:sound:v1", next ? "1" : "0"); } catch (e) {}
+  };
+  return (
+    <button
+      onClick={flip}
+      aria-label={on ? "Sound on" : "Sound off"}
+      aria-pressed={on}
+      title={on ? "Sound on" : "Sound off"}
+      style={{
+        width: 44, height: 44, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center",
+        border: `1px solid ${on ? T.edgeUp : T.edge}`, color: on ? T.amberHi : T.faint,
+        background: on ? "rgba(201,162,75,0.10)" : "transparent",
+      }}
+    >
+      <Icon name={on ? "soundOn" : "soundOff"} size={18} width={4.5} />
+    </button>
+  );
+}
+
 function Eyebrow({ children, style }) {
   return (
     <div style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.26em", textTransform: "uppercase", color: T.amberLo, fontWeight: 600, ...style }}>
@@ -1872,14 +2354,19 @@ function Eyebrow({ children, style }) {
   );
 }
 
-function GoldTitle({ children, size = 34, style }) {
+const GOLD = `linear-gradient(180deg, ${T.amberHi}, ${T.amber} 55%, ${T.amberLo})`;
+
+/* Gold lettering. `shine` runs a slow band of light across it. */
+function GoldTitle({ children, size = 34, style, shine, className }) {
   return (
     <div
+      className={[shine ? "ti4-sheen-text" : "", className || ""].join(" ").trim() || undefined}
       style={{
         fontFamily: DISPLAY, fontWeight: 700, fontSize: size, lineHeight: 1.05, letterSpacing: "0.06em",
-        backgroundImage: `linear-gradient(180deg, ${T.amberHi}, ${T.amber} 55%, ${T.amberLo})`,
+        "--gold": GOLD,
+        backgroundImage: shine ? undefined : GOLD,
         WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent",
-        textShadow: "0 0 38px rgba(201,162,75,0.18)",
+        filter: "drop-shadow(0 0 22px rgba(201,162,75,0.16))",
         ...style,
       }}
     >
@@ -1892,15 +2379,17 @@ function Masthead({ eyebrow, title, sub, size }) {
   return (
     <div style={{ textAlign: "center" }}>
       {eyebrow && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, marginBottom: 12 }}>
-          <span style={{ height: 1, width: 46, background: `linear-gradient(90deg, transparent, ${T.amberLo})` }} />
+        <div className="ti4-in-fade" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, marginBottom: 12 }}>
+          <span className="ti4-curtain-line" style={{ height: 1, width: 46, background: `linear-gradient(90deg, transparent, ${T.amberLo})`, transformOrigin: "right" }} />
           <Eyebrow style={{ color: T.amber, letterSpacing: "0.42em" }}>{eyebrow}</Eyebrow>
-          <span style={{ height: 1, width: 46, background: `linear-gradient(90deg, ${T.amberLo}, transparent)` }} />
+          <span className="ti4-curtain-line" style={{ height: 1, width: 46, background: `linear-gradient(90deg, ${T.amberLo}, transparent)`, transformOrigin: "left" }} />
         </div>
       )}
-      <GoldTitle size={size}>{title}</GoldTitle>
+      <div className="ti4-in" style={{ "--d": "60ms" }}>
+        <GoldTitle size={size} shine>{title}</GoldTitle>
+      </div>
       {sub && (
-        <div style={{ fontFamily: BODY, color: T.dim, fontSize: 12, letterSpacing: "0.18em", textTransform: "uppercase", marginTop: 12 }}>
+        <div className="ti4-in" style={{ "--d": "140ms", fontFamily: BODY, color: T.dim, fontSize: 12, letterSpacing: "0.18em", textTransform: "uppercase", marginTop: 12 }}>
           {sub}
         </div>
       )}
@@ -1908,8 +2397,7 @@ function Masthead({ eyebrow, title, sub, size }) {
   );
 }
 
-function Btn({ children, onClick, tone = "quiet", size = "md", disabled, full, style, title, accent }) {
-  const [down, setDown] = useState(false);
+function Btn({ children, onClick, tone = "quiet", size = "md", disabled, full, style, title, accent, shine, className }) {
   const pads = { sm: "8px 13px", md: "12px 19px", lg: "16px 28px" };
   const fonts = { sm: 11.5, md: 12.5, lg: 14 };
   const solidBg = accent
@@ -1930,14 +2418,14 @@ function Btn({ children, onClick, tone = "quiet", size = "md", disabled, full, s
     danger: { bg: "rgba(217,122,106,0.08)", fg: T.danger, border: "rgba(217,122,106,0.42)", shadow: "none" },
   };
   const t = tones[tone] || tones.quiet;
+  /* Gold call-to-action buttons carry a slow sheen; coloured ones only on request. */
+  const sheen = !disabled && (shine != null ? shine : tone === "solid" && !accent);
   return (
     <button
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       title={title}
-      onPointerDown={() => setDown(true)}
-      onPointerUp={() => setDown(false)}
-      onPointerLeave={() => setDown(false)}
+      className={[sheen ? "ti4-sheen" : "", className || ""].join(" ").trim() || undefined}
       style={{
         display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 9,
         padding: pads[size], fontSize: fonts[size], fontFamily: BODY, fontWeight: 600,
@@ -1947,9 +2435,8 @@ function Btn({ children, onClick, tone = "quiet", size = "md", disabled, full, s
         boxShadow: disabled ? "none" : t.shadow,
         width: full ? "100%" : undefined,
         opacity: disabled ? 0.34 : 1,
-        filter: disabled && tone === "solid" ? "grayscale(0.6) brightness(0.75)" : "none",
-        transform: down && !disabled ? "translateY(1px)" : "none",
-        transition: "opacity 130ms, transform 70ms, box-shadow 160ms",
+        filter: disabled && tone === "solid" ? "grayscale(0.6) brightness(0.75)" : undefined,
+        position: "relative",
         cursor: disabled ? "default" : "pointer",
         ...style,
       }}
@@ -1959,9 +2446,10 @@ function Btn({ children, onClick, tone = "quiet", size = "md", disabled, full, s
   );
 }
 
-function Panel({ children, style, pad = 20, lift }) {
+function Panel({ children, style, pad = 20, lift, className }) {
   return (
     <div
+      className={className}
       style={{
         background: `linear-gradient(180deg, ${T.hullUp}, ${T.hull})`,
         border: `1px solid ${lift ? T.edgeUp : T.edge}`,
@@ -1977,16 +2465,20 @@ function Panel({ children, style, pad = 20, lift }) {
 }
 
 function Modal({ open, onClose, title, children, width = 640 }) {
+  /* Closing from the veil, the Close button or Escape fades the panel out
+     through a View Transition where there is one. */
+  const close = useCallback(() => transition(onClose, "fade"), [onClose]);
   useEffect(() => {
     if (!open) return;
-    const h = (e) => { if (e.key === "Escape") onClose(); };
+    const h = (e) => { if (e.key === "Escape") close(); };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [open, onClose]);
+  }, [open, close]);
   if (!open) return null;
   return (
     <div
-      onClick={onClose}
+      onClick={close}
+      className="ti4-veil"
       style={{
         position: "fixed", inset: 0, zIndex: 60, background: "rgba(2,4,9,0.8)",
         backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)",
@@ -1994,7 +2486,7 @@ function Modal({ open, onClose, title, children, width = 640 }) {
       }}
     >
       <div
-        className="ti4-rise ti4-scroll"
+        className="ti4-modal ti4-scroll"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%", maxWidth: width, maxHeight: "88vh", overflowY: "auto",
@@ -2006,7 +2498,7 @@ function Modal({ open, onClose, title, children, width = 640 }) {
         {title && (
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, marginBottom: 20 }}>
             <div style={{ fontFamily: DISPLAY, fontSize: 16, fontWeight: 600, color: T.ice, letterSpacing: "0.05em" }}>{title}</div>
-            <Btn tone="ghost" size="sm" onClick={onClose}>Close</Btn>
+            <Btn tone="ghost" size="sm" onClick={close}>Close</Btn>
           </div>
         )}
         {children}
@@ -2047,7 +2539,7 @@ function Stepper({ value, onChange, min = 0, max = 99, big }) {
     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
       {btn("\u2212", -1)}
       <div style={{ fontFamily: MONO, fontSize: big ? 30 : 22, minWidth: big ? 50 : 36, textAlign: "center", color: T.ice, fontWeight: 600 }}>
-        {value}
+        <span key={value} className="ti4-num-pop">{value}</span>
       </div>
       {btn("+", +1)}
     </div>
@@ -2068,6 +2560,7 @@ function CheckRow({ index, label, checked, onToggle }) {
       }}
     >
       <span
+        className={checked ? "ti4-check-on" : undefined}
         style={{
           width: 30, height: 30, flex: "none", borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center",
           border: `1px solid ${checked ? T.amber : T.edgeUp}`,
@@ -2075,7 +2568,7 @@ function CheckRow({ index, label, checked, onToggle }) {
           color: "#1a1305", fontSize: 17, fontWeight: 700,
         }}
       >
-        {checked && <Icon name="check" size={17} color="#1a1305" width={7} />}
+        {checked && <span className="ti4-tick" style={{ display: "flex" }}><Icon name="check" size={17} color="#1a1305" width={7} /></span>}
       </span>
       {index != null && (
         <span style={{ fontFamily: MONO, fontSize: 13, color: T.faint, width: 18, flex: "none" }}>{index}</span>
@@ -2114,15 +2607,17 @@ function Toggle({ label, value, onChange }) {
           width: 46, height: 26, borderRadius: 20, padding: 2,
           background: value ? `linear-gradient(90deg, rgba(201,162,75,0.28), rgba(201,162,75,0.5))` : "rgba(0,0,0,0.35)",
           border: `1px solid ${value ? T.amber : T.edge}`,
-          display: "flex", justifyContent: value ? "flex-end" : "flex-start",
-          transition: "background 260ms",
+          display: "flex", justifyContent: "flex-start",
+          transition: "background 260ms, border-color 260ms",
         }}
       >
         <div
           style={{
             width: 20, height: 20, borderRadius: 99,
             background: value ? `linear-gradient(180deg, ${T.amberHi}, ${T.amber})` : "linear-gradient(180deg,#6b7488,#3c4457)",
-            boxShadow: "0 2px 5px rgba(0,0,0,0.5)", transition: "background 260ms",
+            boxShadow: value ? "0 2px 5px rgba(0,0,0,0.5), 0 0 12px rgba(233,209,145,0.55)" : "0 2px 5px rgba(0,0,0,0.5)",
+            transform: `translateX(${value ? 20 : 0}px)`,
+            transition: "transform 420ms var(--e-spring), background 260ms, box-shadow 260ms",
           }}
         />
       </div>
@@ -2133,26 +2628,36 @@ function Toggle({ label, value, onChange }) {
 /* ============================================================
    HOME
    ============================================================ */
-function MenuCard({ glyph, title, desc, onClick, tone, badge }) {
-  const [hover, setHover] = useState(false);
+function MenuCard({ glyph, title, desc, onClick, tone, badge, delay = 0, art }) {
   return (
+    <div className="ti4-in" style={{ "--d": `${delay}ms` }}>
     <button
       onClick={onClick}
-      onPointerEnter={() => setHover(true)}
-      onPointerLeave={() => setHover(false)}
+      className="ti4-menu-card"
       style={{
         display: "flex", alignItems: "center", gap: 20, textAlign: "left", width: "100%",
-        padding: "22px 24px", borderRadius: 14,
+        padding: "22px 24px", borderRadius: 14, position: "relative", overflow: "hidden", isolation: "isolate",
         background: tone === "primary"
           ? "linear-gradient(180deg, rgba(201,162,75,0.14), rgba(201,162,75,0.05))"
           : `linear-gradient(180deg, ${T.hullUp}, ${T.hull})`,
         border: `1px solid ${tone === "primary" ? T.edgeUp : T.edge}`,
-        boxShadow: hover ? "0 26px 60px rgba(0,0,0,0.5)" : "0 18px 44px rgba(0,0,0,0.4)",
-        transform: hover ? "translateY(-2px)" : "none",
-        transition: "transform 200ms, box-shadow 200ms, border-color 200ms",
+        boxShadow: "0 18px 44px rgba(0,0,0,0.4)",
       }}
     >
+      {/* a faction peering in from the right edge */}
+      {art && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute", top: 0, bottom: 0, right: 0, width: "44%", zIndex: -1, pointerEvents: "none",
+            WebkitMaskImage: "linear-gradient(90deg, transparent, rgba(0,0,0,0.9) 80%)", maskImage: "linear-gradient(90deg, transparent, rgba(0,0,0,0.9) 80%)",
+          }}
+        >
+          <FactionArt id={art} className="ti4-kenburns" style={{ position: "absolute", inset: 0, opacity: 0.3, backgroundPosition: "center 22%" }} />
+        </div>
+      )}
       <div
+        className="ti4-menu-glyph"
         style={{
           width: 58, height: 58, flex: "none", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center",
           border: `1px solid ${T.edge}`, background: "rgba(0,0,0,0.32)",
@@ -2171,8 +2676,11 @@ function MenuCard({ glyph, title, desc, onClick, tone, badge }) {
         </div>
         <div style={{ fontFamily: BODY, fontSize: 13, color: T.dim, marginTop: 5, lineHeight: 1.45 }}>{desc}</div>
       </div>
-      <Icon name="chevronRight" size={17} color={T.amberLo} width={6} style={{ flex: "none" }} />
+      <span className="ti4-menu-chev" style={{ display: "flex", flex: "none" }}>
+        <Icon name="chevronRight" size={17} color={T.amberLo} width={6} />
+      </span>
     </button>
+    </div>
   );
 }
 
@@ -2200,8 +2708,17 @@ const GLYPH = {
 };
 
 function Home({ onNewGame, onDraft, onArchive, onResume, resumable, archiveCount }) {
+  const [codex, setCodex] = useState(false);
+  /* A different face peers out of each card on every visit. */
+  const faces = useMemo(() => {
+    const pool = [...FACTIONS].sort(() => Math.random() - 0.5);
+    return pool.slice(0, 4).map((f) => f.id);
+  }, []);
+  const resumeFaction = resumable && resumable.present.players[0] ? resumable.present.players[0].factionId : null;
+  let d = 200;
+  const next = () => (d += 80);
   return (
-    <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "44px 20px 56px", position: "relative", zIndex: 2 }}>
+    <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "44px 20px 40px", position: "relative", zIndex: 2 }}>
       <div style={{ maxWidth: 660, margin: "0 auto" }}>
         <Masthead eyebrow="Twilight Imperium IV" title="EXTRACOMPUTER" sub="Draft · Track · Archive" size={44} />
 
@@ -2214,6 +2731,8 @@ function Home({ onNewGame, onDraft, onArchive, onResume, resumable, archiveCount
               badge={`Round ${resumable.present.round}`}
               desc={`${resumable.present.players.length} players, ${resumable.present.phase} phase. Saved ${new Date(resumable.at).toLocaleString()}.`}
               onClick={onResume}
+              delay={next()}
+              art={resumeFaction}
             />
           )}
           <MenuCard
@@ -2221,12 +2740,16 @@ function Home({ onNewGame, onDraft, onArchive, onResume, resumable, archiveCount
             title="New game"
             desc="Seat the table, then track strategy, initiative, points and time through every round."
             onClick={onNewGame}
+            delay={next()}
+            art={faces[0]}
           />
           <MenuCard
             glyph={GLYPH.draft}
             title="Faction draft"
             desc="Spin the dial to deal each commander a hand of factions, then carry the picks straight into a game."
             onClick={onDraft}
+            delay={next()}
+            art={faces[1]}
           />
           <MenuCard
             glyph={GLYPH.archive}
@@ -2234,23 +2757,109 @@ function Home({ onNewGame, onDraft, onArchive, onResume, resumable, archiveCount
             badge={archiveCount ? `${archiveCount} game${archiveCount === 1 ? "" : "s"}` : undefined}
             desc="Every finished game, with total hours at the table for each faction."
             onClick={onArchive}
+            delay={next()}
+            art={faces[2]}
           />
         </div>
+      </div>
 
-        <div style={{ textAlign: "center", marginTop: 44, fontFamily: BODY, fontSize: 10, letterSpacing: "0.24em", textTransform: "uppercase", color: T.faint }}>
-          30 factions · Base + Prophecy of Kings + Codex + Thunder&apos;s Edge
+      <FactionRibbon onOpen={() => setCodex(true)} delay={next() + 120} />
+
+      <FactionCodex open={codex} onClose={() => setCodex(false)} />
+    </div>
+  );
+}
+
+/* All thirty, drifting past along the foot of the home screen. Tap it to
+   open the codex. */
+function FactionRibbon({ onOpen, delay = 0 }) {
+  const strip = [...FACTIONS, ...FACTIONS];
+  return (
+    <div className="ti4-in-fade" style={{ "--d": `${delay}ms`, marginTop: 44 }}>
+      <button
+        onClick={onOpen}
+        aria-label="Browse all 30 factions"
+        data-noripple
+        style={{
+          display: "block", width: "100%", padding: "6px 0", overflow: "hidden",
+          WebkitMaskImage: "linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent)",
+          maskImage: "linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent)",
+        }}
+      >
+        <div className="ti4-marquee" style={{ display: "flex", gap: 10, width: "max-content", "--dur": "150s" }}>
+          {strip.map((f, i) => (
+            <FactionTile key={i} id={f.id} width={60} label={false} />
+          ))}
         </div>
+      </button>
+      <div style={{ textAlign: "center", marginTop: 16, fontFamily: BODY, fontSize: 10, letterSpacing: "0.24em", textTransform: "uppercase", color: T.faint }}>
+        30 factions · Base + Prophecy of Kings + Codex + Thunder&apos;s Edge · tap to browse
       </div>
     </div>
+  );
+}
+
+/* Every faction's card, by expansion. Tap one to hold it up to the light. */
+function FactionCodex({ open, onClose }) {
+  const [focus, setFocus] = useState(null);
+  const f = focus ? factionOf(focus) : null;
+  const vh = typeof window !== "undefined" && window.innerHeight ? window.innerHeight : 820;
+  const vw = typeof window !== "undefined" && window.innerWidth ? window.innerWidth : 1180;
+  const h = Math.round(clamp(Math.min(vh * 0.66, (vw - 40) / ART_RATIO), 260, 620));
+  return (
+    <>
+      <Modal open={open} onClose={onClose} title="The factions" width={1000}>
+        {EXPANSIONS.map((e, ei) => (
+          <div key={e.key} style={{ marginBottom: 18 }}>
+            <Rule label={`${e.name} · ${e.tag}`} style={{ margin: "4px 0 14px" }} />
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 14 }}>
+              {FACTIONS.filter((x) => x.exp === e.key).map((x, i) => (
+                <button
+                  key={x.id}
+                  onClick={() => transition(() => setFocus(x.id), "fade")}
+                  aria-label={x.name}
+                  className="ti4-deal"
+                  style={{ "--d": `${ei * 120 + i * 35}ms`, display: "flex", justifyContent: "center", padding: 0 }}
+                >
+                  <FactionTile id={x.id} width={92} />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </Modal>
+      {f && (
+        <div
+          onClick={() => transition(() => setFocus(null), "fade")}
+          className="ti4-veil"
+          style={{
+            position: "fixed", inset: 0, zIndex: 65, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 22,
+            background: `radial-gradient(ellipse 70% 60% at 50% 45%, ${hexA(f.c, 0.55)} 0%, rgba(4,6,13,0.94) 62%)`,
+            padding: 20,
+          }}
+        >
+          <div onClick={(e) => e.stopPropagation()}>
+            <HoloCard id={f.id} height={h} enterDelay="0ms" />
+          </div>
+          <div className="ti4-in" style={{ "--d": "180ms", textAlign: "center" }}>
+            <GoldTitle size={28}>{f.name}</GoldTitle>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 10 }}>
+              <Sigil id={f.id} size={26} />
+              <Eyebrow style={{ color: T.dim }}>{EXP_SHORT[f.exp]} · tap anywhere to close</Eyebrow>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
 /* ============================================================
    ARCHIVE
    ============================================================ */
-function Stat({ k, v, sub }) {
+function Stat({ k, v, sub, delay = 0 }) {
   return (
-    <Panel pad={16} style={{ textAlign: "center", flex: 1, minWidth: 130 }}>
+    <Panel pad={16} className="ti4-in" style={{ "--d": `${delay}ms`, textAlign: "center", flex: 1, minWidth: 130 }}>
       <Eyebrow>{k}</Eyebrow>
       <div style={{ fontFamily: DISPLAY, fontSize: 24, fontWeight: 600, color: T.ice, marginTop: 8 }}>{v}</div>
       {sub && <div style={{ fontFamily: BODY, fontSize: 11, color: T.faint, marginTop: 4 }}>{sub}</div>}
@@ -2289,10 +2898,10 @@ function Archive({ archive, onBack, onClear }) {
         ) : (
           <>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 30 }}>
-              <Stat k="Games" v={archive.length} sub={archive.some((g) => g.completed === false) ? `${archive.filter((g) => g.completed !== false).length} finished` : undefined} />
-              <Stat k="Hours played" v={fmtLong(totalMs)} />
-              <Stat k="Average game" v={fmtLong(avgMs)} />
-              <Stat k="Longest" v={fmtLong(Math.max(...archive.map((g) => g.durationMs || 0)))} />
+              <Stat delay={160} k="Games" v={archive.length} sub={archive.some((g) => g.completed === false) ? `${archive.filter((g) => g.completed !== false).length} finished` : undefined} />
+              <Stat delay={220} k="Hours played" v={fmtLong(totalMs)} />
+              <Stat delay={280} k="Average game" v={fmtLong(avgMs)} />
+              <Stat delay={340} k="Longest" v={fmtLong(Math.max(...archive.map((g) => g.durationMs || 0)))} />
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "26px 0 14px", flexWrap: "wrap" }}>
@@ -2317,22 +2926,24 @@ function Archive({ archive, onBack, onClear }) {
               <div style={{ flex: 1, height: 1, background: `linear-gradient(90deg, ${T.edge}, transparent)` }} />
             </div>
 
-            <Panel pad={8}>
+            <Panel pad={8} key={view}>
               {rows.map((f, i) => {
                 const meta = view === "factions" ? factionOf(f.factionId) : null;
                 const label = view === "factions" ? (meta?.short || f.factionId) : f.name;
                 return (
                   <div
                     key={label + i}
+                    className="ti4-in-left"
                     style={{
+                      "--d": `${Math.min(i, 12) * 45}ms`,
                       display: "flex", alignItems: "center", gap: 14, padding: "12px 12px",
                       borderBottom: i === rows.length - 1 ? "none" : `1px solid ${T.edge}`,
                     }}
                   >
                     <span style={{ fontFamily: MONO, fontSize: 12, color: T.faint, width: 20, flex: "none" }}>{i + 1}</span>
                     {view === "factions"
-                      ? <Sigil id={f.factionId} size={26} color={T.amberHi} width={6} />
-                      : <span style={{ width: 26, flex: "none" }} />}
+                      ? <FactionTile id={f.factionId} width={30} label={false} />
+                      : <span style={{ width: 30, flex: "none" }} />}
                     <div style={{ width: 132, flex: "none", minWidth: 0 }}>
                       <div style={{ fontFamily: DISPLAY, fontSize: 14, fontWeight: 600, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {label}
@@ -2342,7 +2953,7 @@ function Archive({ archive, onBack, onClear }) {
                       </div>
                     </div>
                     <div style={{ flex: 1, minWidth: 60, height: 10, borderRadius: 99, background: "rgba(0,0,0,0.4)", border: `1px solid ${T.edge}`, overflow: "hidden" }}>
-                      <div style={{ width: `${(f.totalMs / maxRowMs) * 100}%`, height: "100%", background: `linear-gradient(90deg, ${T.amberLo}, ${T.amberHi})` }} />
+                      <div className="ti4-grow" style={{ "--d": `${200 + Math.min(i, 12) * 45}ms`, width: `${(f.totalMs / maxRowMs) * 100}%`, height: "100%", background: `linear-gradient(90deg, ${T.amberLo}, ${T.amberHi})`, boxShadow: "0 0 10px rgba(233,209,145,0.35)" }} />
                     </div>
                     <div style={{ textAlign: "right", flex: "none", width: 118 }}>
                       <div style={{ fontFamily: MONO, fontSize: 15, color: T.amberHi, fontWeight: 600 }}>{fmtLong(f.totalMs)}</div>
@@ -2357,8 +2968,8 @@ function Archive({ archive, onBack, onClear }) {
 
             <Rule label="Games" />
             <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-              {archive.map((g) => (
-                <Panel key={g.id} pad={15}>
+              {archive.map((g, gi) => (
+                <Panel key={g.id} pad={15} className="ti4-in" style={{ "--d": `${Math.min(gi, 10) * 50}ms` }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
                     <div style={{ minWidth: 150 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -2372,7 +2983,7 @@ function Archive({ archive, onBack, onClear }) {
                         )}
                       </div>
                       <div style={{ fontFamily: BODY, fontSize: 11, color: T.faint, letterSpacing: "0.1em", textTransform: "uppercase" }}>
-                        {g.rounds} rounds · {fmtLong(g.durationMs)}
+                        {g.rounds} round{g.rounds === 1 ? "" : "s"} · {fmtLong(g.durationMs)}
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 7, flexWrap: "wrap", flex: 1 }}>
@@ -2437,7 +3048,10 @@ const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "player";
 const Wheel = React.forwardRef(function Wheel({ list }, ref) {
   const cvRef = useRef(null);
   const wrapRef = useRef(null);
-  const S = useRef({ angle: 0, hi: -1, list: [], CS: 0, DPR: 1, spinning: false });
+  const needleRef = useRef(null);
+  /* hub: the faction under the needle, shown in the hub while it spins.
+     blur: 0..1, how fast the dial is turning; labels fade with it. */
+  const S = useRef({ angle: 0, hi: -1, list: [], CS: 0, DPR: 1, spinning: false, hub: null, blur: 0, kick: 0 });
   S.current.list = list;
 
   /* Largest size at which the label fits both the radial run and the
@@ -2560,11 +3174,13 @@ const Wheel = React.forwardRef(function Wheel({ list }, ref) {
         ctx.font = `600 ${size}px 'Chakra Petch', 'Segoe UI', system-ui, sans-serif`;
         if (flip) { ctx.rotate(Math.PI); ctx.textAlign = "left"; ctx.translate(-rTextOuter, 0); }
         else { ctx.textAlign = "right"; ctx.translate(rTextOuter, 0); }
+        ctx.globalAlpha = on ? 1 : 1 - 0.78 * S.current.blur;
         ctx.fillStyle = on ? "#fff8e6" : "rgba(234,229,214,0.94)";
         ctx.shadowColor = "rgba(0,0,0,0.85)";
         ctx.shadowBlur = 3;
         ctx.fillText(label, 0, 0);
         ctx.shadowBlur = 0;
+        ctx.globalAlpha = 1;
         ctx.restore();
       }
       ctx.restore();
@@ -2590,14 +3206,32 @@ const Wheel = React.forwardRef(function Wheel({ list }, ref) {
       }
       ctx.closePath();
     };
-    hex(c, c, rHub * 0.52);
-    const gold = ctx.createLinearGradient(0, c - rHub, 0, c + rHub);
-    gold.addColorStop(0, "#f6e6bd");
-    gold.addColorStop(0.55, "#c9a24b");
-    gold.addColorStop(1, "#8a6d2e");
-    ctx.fillStyle = gold; ctx.fill();
-    hex(c, c, rHub * 0.21);
-    ctx.fillStyle = "#180f03"; ctx.fill();
+    /* While it spins the hub flickers through the factions passing under the
+       needle, slot-machine style, and keeps the winner's icon once it stops.
+       At rest it is Mecatol Rex. */
+    const hubF = S.current.hub ? items.find((f) => f.id === S.current.hub) : null;
+    const hubImg = hubF ? iconImage(hubF.id, () => draw()) : null;
+    if (hubImg) {
+      const glow = ctx.createRadialGradient(c, c, 0, c, c, rHub);
+      glow.addColorStop(0, hexA(hubF.c || "#3a4a5a", 0.95));
+      glow.addColorStop(1, "rgba(4,6,13,0)");
+      ctx.beginPath(); ctx.arc(c, c, rHub - 1.5, 0, Math.PI * 2); ctx.fillStyle = glow; ctx.fill();
+      const sz = rHub * 1.28;
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.8)";
+      ctx.shadowBlur = 8;
+      ctx.drawImage(hubImg, c - sz / 2, c - sz / 2, sz, sz);
+      ctx.restore();
+    } else {
+      hex(c, c, rHub * 0.52);
+      const gold = ctx.createLinearGradient(0, c - rHub, 0, c + rHub);
+      gold.addColorStop(0, "#f6e6bd");
+      gold.addColorStop(0.55, "#c9a24b");
+      gold.addColorStop(1, "#8a6d2e");
+      ctx.fillStyle = gold; ctx.fill();
+      hex(c, c, rHub * 0.21);
+      ctx.fillStyle = "#180f03"; ctx.fill();
+    }
   }, [fitLabel]);
 
   const measure = useCallback(() => {
@@ -2629,7 +3263,16 @@ const Wheel = React.forwardRef(function Wheel({ list }, ref) {
   /* Reset the highlight only when the slices themselves change, not every
      time a render hands over a fresh array with the same factions in it. */
   const listSig = list.map((f) => f.id).join("|");
-  useEffect(() => { S.current.hi = -1; draw(); }, [listSig, draw]);
+  useEffect(() => { S.current.hi = -1; S.current.hub = null; draw(); }, [listSig, draw]);
+  /* decode every icon up front, so the hub never flickers to blank mid-spin */
+  useEffect(() => { FACTIONS.forEach((f) => iconImage(f.id)); }, []);
+
+  /* The needle is a sprung pawl: every slice boundary flicks it aside and
+     it settles back, like the peg on a prize wheel. */
+  const setNeedle = (deg) => {
+    const el = needleRef.current;
+    if (el && el.style) el.style.transform = `translateX(-50%) rotate(${(-deg).toFixed(2)}deg)`;
+  };
 
   React.useImperativeHandle(ref, () => ({
     spin(targetIndex, done) {
@@ -2647,19 +3290,58 @@ const Wheel = React.forwardRef(function Wheel({ list }, ref) {
       const base = -Math.PI / 2 - mid;
       const delta = ((base - start) % TWO + TWO) % TWO;
       const finalR = start + (reduce ? 1 : 5) * TWO + delta;
-      const dur = reduce ? 400 : 4200;
+      /* A short pull back before the throw: anticipation, then the long
+         decelerating run that makes the last few slices agonising. */
+      const wind = reduce ? 0 : 260;
+      const back = reduce ? 0 : 0.11;
+      const dur = reduce ? 400 : 4600;
       const t0 = performance.now();
       const ease = (t) => 1 - Math.pow(1 - t, 4);
+      const easeOut3 = (t) => 1 - Math.pow(1 - t, 3);
+      const underNeedle = (ang) => Math.floor((((-Math.PI / 2 - ang) % TWO) + TWO) % TWO / span) % n;
+      let lastIdx = underNeedle(start);
+      let lastAng = start;
+      let lastNow = t0;
       const frame = (now) => {
-        const t = Math.min(1, (now - t0) / dur);
-        S.current.angle = start + (finalR - start) * ease(t);
+        const el = now - t0;
+        let t;
+        if (el < wind) {
+          t = 0;
+          S.current.angle = start - back * easeOut3(el / wind);
+        } else {
+          t = Math.min(1, (el - wind) / dur);
+          S.current.angle = start - back + (finalR - start + back) * ease(t);
+        }
+        const dt = Math.max(1, now - lastNow);
+        const speed = Math.abs(S.current.angle - lastAng) / dt;      // rad per ms
+        lastAng = S.current.angle;
+        lastNow = now;
+        S.current.blur = clamp((speed - 0.002) / 0.012, 0, 1);
+        const idx = underNeedle(S.current.angle);
+        if (idx !== lastIdx) {
+          lastIdx = idx;
+          S.current.hub = items[idx] ? items[idx].id : null;
+          S.current.kick = Math.min(24, S.current.kick + 10 + 10 * (1 - S.current.blur));
+          Sound.tick(1 + 0.25 * (1 - S.current.blur));
+        }
+        S.current.kick *= 0.8;
+        setNeedle(S.current.kick);
         S.current.hi = t >= 1 ? targetIndex : -1;
         draw();
         if (t < 1) requestAnimationFrame(frame);
         else {
           S.current.angle = finalR % TWO;
           S.current.spinning = false;
+          S.current.blur = 0;
+          S.current.hub = items[targetIndex] ? items[targetIndex].id : null;
           draw();
+          /* let the pawl finish settling after the dial has stopped */
+          const settle = () => {
+            S.current.kick *= 0.78;
+            setNeedle(S.current.kick < 0.05 ? 0 : S.current.kick);
+            if (S.current.kick >= 0.05) requestAnimationFrame(settle);
+          };
+          requestAnimationFrame(settle);
           done && done();
         }
       };
@@ -2670,10 +3352,11 @@ const Wheel = React.forwardRef(function Wheel({ list }, ref) {
   return (
     <div ref={wrapRef} style={{ position: "relative", width: "min(84vw, 440px)", aspectRatio: "1", margin: "4px auto 0" }}>
       <svg
+        ref={needleRef}
         viewBox="0 0 40 34"
         style={{
           position: "absolute", top: -9, left: "50%", transform: "translateX(-50%)", zIndex: 5,
-          width: 40, height: 34,
+          width: 40, height: 34, transformOrigin: "50% 32%",
           filter: "drop-shadow(0 3px 4px rgba(0,0,0,0.65))",
         }}
         aria-hidden="true"
@@ -2693,6 +3376,279 @@ const Wheel = React.forwardRef(function Wheel({ list }, ref) {
   );
 });
 
+/* ============================================================
+   FACTION CARDS
+   The character art framed as a card: chamfered like the faction sheets
+   themselves, edged in gold, with a foil sheen. A finger dragged across
+   it tilts the card and moves the light.
+   ============================================================ */
+const chamfer = (c) =>
+  `polygon(${c}px 0, calc(100% - ${c}px) 0, 100% ${c}px, 100% calc(100% - ${c}px), calc(100% - ${c}px) 100%, ${c}px 100%, 0 calc(100% - ${c}px), 0 ${c}px)`;
+
+/* Seeded, so a re-render never reshuffles particles mid-flight. */
+function seeded(seed) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+}
+
+function CardBack({ c }) {
+  return (
+    <div
+      style={{
+        position: "absolute", inset: 0, clipPath: chamfer(c),
+        background: `linear-gradient(160deg, ${T.amberHi}, ${T.amber} 40%, ${T.amberLo})`,
+      }}
+    >
+      <div
+        style={{
+          position: "absolute", inset: 3, clipPath: chamfer(c - 1),
+          background: "radial-gradient(ellipse at 50% 40%, #1a2846 0%, #0b1222 55%, #05080f 100%)",
+          display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            position: "absolute", inset: 0, opacity: 0.5,
+            backgroundImage: "repeating-linear-gradient(60deg, rgba(201,162,75,0.07) 0 1px, transparent 1px 18px), repeating-linear-gradient(-60deg, rgba(201,162,75,0.07) 0 1px, transparent 1px 18px)",
+          }}
+        />
+        <svg viewBox="0 0 100 100" style={{ width: "62%", position: "relative" }}>
+          <circle cx="50" cy="50" r="46" fill="none" stroke={T.amber} strokeOpacity="0.5" strokeWidth="0.8" />
+          <circle cx="50" cy="50" r="40" fill="none" stroke={T.amber} strokeOpacity="0.25" strokeWidth="0.6" strokeDasharray="2 3" />
+          <polygon points={HEX_PTS(28)} fill="none" stroke={T.amberHi} strokeOpacity="0.85" strokeWidth="1.6" />
+          <polygon points={HEX_PTS(19)} fill={T.amber} fillOpacity="0.9" />
+          <polygon points={HEX_PTS(8)} fill="#180f03" />
+        </svg>
+        <div
+          style={{
+            position: "absolute", bottom: "9%", left: 0, right: 0, textAlign: "center",
+            fontFamily: DISPLAY, fontSize: 11, letterSpacing: "0.42em", color: T.amber, opacity: 0.8,
+          }}
+        >
+          TWILIGHT IMPERIUM
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* `inPage`: the card sits in a scrolling page, so a vertical drag across it
+   still scrolls rather than only tilting it. */
+function HoloCard({ id, height = 440, flip = false, enterDelay, tilt = true, inPage = false, style }) {
+  const ref = useRef(null);
+  const w = Math.round(height * ART_RATIO);
+  const c = Math.max(8, Math.round(height * 0.034));
+  const move = (e) => {
+    const el = ref.current;
+    if (!tilt || !el || reducedMotion()) return;
+    const r = el.getBoundingClientRect();
+    const px = clamp((e.clientX - r.left) / r.width, 0, 1);
+    const py = clamp((e.clientY - r.top) / r.height, 0, 1);
+    el.style.transform = `rotateY(${((px - 0.5) * 22).toFixed(2)}deg) rotateX(${((0.5 - py) * 18).toFixed(2)}deg)`;
+    el.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+    el.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+    el.style.setProperty("--glare", "1");
+  };
+  const leave = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.transform = "";
+    el.style.setProperty("--glare", "0");
+  };
+  return (
+    <div
+      className="ti4-card-enter"
+      onPointerMove={move}
+      onPointerLeave={leave}
+      onPointerUp={leave}
+      onPointerCancel={leave}
+      style={{ width: w, height, position: "relative", flex: "none", touchAction: inPage ? "pan-y" : "none", perspective: 1400, "--d": enterDelay, ...style }}
+    >
+      <div ref={ref} className="ti4-card-tilt" style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", WebkitTransformStyle: "preserve-3d", perspective: 1400 }}>
+        <div className={flip ? "ti4-card-flip" : undefined} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", WebkitTransformStyle: "preserve-3d" }}>
+          <div className="ti4-face">
+            <div style={{ position: "absolute", inset: 0, clipPath: chamfer(c), background: `linear-gradient(160deg, ${T.amberHi}, ${T.amber} 38%, ${T.amberLo} 70%, ${T.amber})` }}>
+              <div style={{ position: "absolute", inset: 3, clipPath: chamfer(c - 1), overflow: "hidden", background: "#05080f" }}>
+                <FactionArt id={id} style={{ position: "absolute", inset: 0 }} />
+                <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(4,6,13,0) 58%, rgba(4,6,13,0.55) 100%)" }} />
+                <div className="ti4-foil" style={{ position: "absolute", inset: 0, "--foil": flip ? undefined : "200ms" }} />
+                <div
+                  style={{
+                    position: "absolute", inset: 0, mixBlendMode: "soft-light", transition: "opacity 400ms",
+                    opacity: "var(--glare, 0)",
+                    background: "radial-gradient(circle at var(--mx, 50%) var(--my, 30%), rgba(255,255,255,0.75), rgba(255,255,255,0) 46%)",
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+          {flip && (
+            <div className="ti4-face ti4-face-back">
+              <CardBack c={c} />
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* A small framed portrait with the faction icon, for ledgers and hands. */
+function FactionTile({ id, width = 64, label, dim, glow, children, style }) {
+  const h = Math.round(width / ART_RATIO);
+  const c = Math.max(4, Math.round(width * 0.09));
+  const f = factionOf(id);
+  return (
+    <div style={{ position: "relative", width, flex: "none", ...style }}>
+      <div
+        style={{
+          position: "relative", width, height: h, clipPath: chamfer(c),
+          background: glow ? `linear-gradient(160deg, ${T.amberHi}, ${T.amber} 45%, ${T.amberLo})` : "linear-gradient(160deg, rgba(201,162,75,0.55), rgba(201,162,75,0.18))",
+          transition: "background 300ms",
+        }}
+      >
+        <div style={{ position: "absolute", inset: glow ? 2 : 1, clipPath: chamfer(c - 1), overflow: "hidden" }}>
+          <FactionArt id={id} dim={dim} style={{ position: "absolute", inset: 0, transition: "filter 360ms" }} />
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(4,6,13,0) 50%, rgba(4,6,13,0.85) 100%)" }} />
+        </div>
+        <div style={{ position: "absolute", left: "50%", bottom: Math.round(width * 0.05), transform: "translateX(-50%)" }}>
+          <Sigil id={id} size={Math.round(width * 0.36)} />
+        </div>
+        {children}
+      </div>
+      {label !== false && (
+        <div
+          style={{
+            fontFamily: BODY, fontSize: width >= 90 ? 12 : 10.5, fontWeight: 600, letterSpacing: "0.04em",
+            color: dim ? T.faint : T.ice, textAlign: "center", marginTop: 6,
+            whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+          }}
+        >
+          {label || (f && f.short)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
+   THE DRAFT REVEAL
+   The dial lands, the room dims to the faction's colour, a card rises
+   face down, flips, and the faction's own icon stamps onto it. Tap
+   anywhere but the button to skip to the end.
+   ============================================================ */
+function DraftReveal({ faction, player, round, rounds, last, onContinue }) {
+  const [skip, setSkip] = useState(false);
+  const house = faction.c || "#2a3a52";
+  const vh = typeof window !== "undefined" && window.innerHeight ? window.innerHeight : 820;
+  const vw = typeof window !== "undefined" && window.innerWidth ? window.innerWidth : 1180;
+  const height = Math.round(clamp(Math.min(vh * 0.5, (vw - 40) / ART_RATIO * 0.8), 240, 520));
+  const sparks = useMemo(() => {
+    const rnd = seeded(faction.id + player.id);
+    return Array.from({ length: 34 }, (_, i) => ({
+      a: `${(i / 34) * 360 + rnd() * 10}deg`,
+      r: `${Math.round(height * (0.55 + rnd() * 0.75))}px`,
+      s: `${(3 + rnd() * 6).toFixed(1)}px`,
+      t: `${Math.round(900 + rnd() * 700)}ms`,
+      d: `${Math.round(rnd() * 120)}ms`,
+      c: i % 3 === 0 ? T.amberHi : i % 3 === 1 ? "#fff6dc" : house,
+    }));
+  }, [faction.id, player.id, height, house]);
+
+  /* the chord lands with the flip, or at once if the reveal is skipped */
+  const chord = useRef(false);
+  const playChord = () => { if (!chord.current) { chord.current = true; Sound.reveal(); } };
+  useEffect(() => {
+    Sound.whoosh();
+    const t = setTimeout(playChord, 1180);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { if (skip) playChord(); }, [skip]);
+
+  const pc = colorOf(player.colorId).hex;
+  return (
+    <div
+      className={skip ? "ti4-skip" : undefined}
+      onClick={() => setSkip(true)}
+      style={{
+        position: "fixed", inset: 0, zIndex: 50, overflow: "hidden",
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        padding: "calc(env(safe-area-inset-top, 0px) + 16px) 20px calc(env(safe-area-inset-bottom, 0px) + 16px)",
+      }}
+    >
+      <div
+        className="ti4-reveal-veil"
+        style={{
+          position: "absolute", inset: 0,
+          background: `radial-gradient(ellipse 70% 60% at 50% 40%, ${hexA(house, 0.62)} 0%, rgba(4,6,13,0.9) 58%, rgba(4,6,13,0.97) 100%)`,
+        }}
+      />
+      <div
+        className="ti4-rays"
+        style={{
+          position: "absolute", left: "50%", top: "40%", width: "100vmax", height: "100vmax", marginLeft: "-50vmax", marginTop: "-50vmax",
+          background: `repeating-conic-gradient(from 0deg, ${hexA("#e9d191", 0.07)} 0deg 1.2deg, rgba(0,0,0,0) 1.2deg 7.5deg)`,
+        }}
+      />
+
+      <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
+        {/* light behind the card, and the flare as it turns over */}
+        <div style={{ position: "absolute", left: "50%", top: height / 2, width: height * 1.5, height: height * 1.5, marginLeft: -height * 0.75, marginTop: -height * 0.75, borderRadius: "50%", background: `radial-gradient(circle, ${hexA(house, 0.75)} 0%, ${hexA(house, 0.25)} 35%, rgba(0,0,0,0) 68%)`, pointerEvents: "none" }} className="ti4-reveal-veil" />
+        <div className="ti4-flash" style={{ position: "absolute", left: "50%", top: height / 2, width: height * 1.1, height: height * 1.1, marginLeft: -height * 0.55, marginTop: -height * 0.55, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,250,230,0.95) 0%, rgba(255,240,200,0.35) 30%, rgba(255,255,255,0) 65%)", pointerEvents: "none" }} />
+        <div style={{ position: "absolute", left: "50%", top: height / 2, width: 0, height: 0, pointerEvents: "none" }}>
+          {sparks.map((p, i) => (
+            <span key={i} className="ti4-spark" style={{ "--a": p.a, "--r": p.r, "--s": p.s, "--t": p.t, "--d": p.d, background: p.c, boxShadow: `0 0 8px ${p.c}` }} />
+          ))}
+        </div>
+
+        <div onClick={(e) => e.stopPropagation()} style={{ position: "relative" }}>
+          <HoloCard id={faction.id} height={height} flip />
+          <div style={{ position: "absolute", left: "50%", bottom: -36, width: 76, height: 76, marginLeft: -38 }}>
+            <div className="ti4-stamp-ring ti4-shock" style={{ borderColor: T.amberHi }} />
+            <div className="ti4-stamp">
+              <Crest factionId={faction.id} color={pc} size={76} state="active" />
+            </div>
+          </div>
+        </div>
+
+        <div style={{ marginTop: 50, textAlign: "center", maxWidth: "min(92vw, 640px)" }}>
+          <div className="ti4-late" style={{ "--d": "1450ms" }}>
+            <Eyebrow style={{ color: T.amber, letterSpacing: "0.42em" }}>Drafted</Eyebrow>
+          </div>
+          <div className="ti4-name-in">
+            <GoldTitle size={vw < 600 ? 24 : 32} style={{ marginTop: 8, lineHeight: 1.15 }}>{faction.name}</GoldTitle>
+          </div>
+          <div
+            className="ti4-late"
+            style={{
+              "--d": "1640ms", display: "inline-flex", alignItems: "center", gap: 9, marginTop: 12,
+              padding: "6px 14px 6px 10px", borderRadius: 99, border: `1px solid ${hexA(pc, 0.55)}`, background: "rgba(4,6,13,0.6)",
+              fontFamily: BODY, fontSize: 11.5, letterSpacing: "0.16em", textTransform: "uppercase", color: T.ice,
+            }}
+          >
+            <span style={{ width: 10, height: 10, borderRadius: 99, background: pc, boxShadow: `0 0 10px ${pc}` }} />
+            {player.name}
+            <span style={{ color: T.faint }}>· {round} of {rounds}</span>
+          </div>
+        </div>
+
+        <div className="ti4-late" style={{ "--d": "1820ms", marginTop: 22 }} onClick={(e) => e.stopPropagation()}>
+          <Btn tone="solid" size="lg" onClick={onContinue} style={{ minWidth: 260, borderRadius: 40 }}>
+            {last ? "Reveal results" : "Continue"}
+          </Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Draft({ onExit, onUseFactions }) {
   const [phase, setPhase] = useState("setup");
   const [exp, setExp] = useState({ base: true, pok: true, codex: true, te: false });
@@ -2703,7 +3659,15 @@ function Draft({ onExit, onUseFactions }) {
   const [engine, setEngine] = useState(null);
   const [choices, setChoices] = useState({});
   const [landed, setLanded] = useState(null);
+  const [leaving, setLeaving] = useState(null);
+  const [turning, setTurning] = useState(false);
   const wheelRef = useRef(null);
+
+  /* The draft lives only in this screen and has no undo, so walking out of
+     one with picks already made asks first. */
+  const started = !!engine && (engine.ti > 0 || !!landed);
+  const restartDraft = () => transition(() => { setLeaving(null); setTurning(false); setPhase("setup"); setEngine(null); setLanded(null); }, "back");
+  const leaveDraft = () => { setLeaving(null); onExit(); };
 
   /* the queue running dry is what ends the draft */
   useEffect(() => {
@@ -2735,10 +3699,12 @@ function Draft({ onExit, onUseFactions }) {
     }));
     const queue = [];
     for (let r = 0; r < drafts; r++) for (let i = 0; i < players.length; i++) queue.push(i);
-    setEngine({ pool: pool.slice(), players, queue, ti: 0, rounds: drafts });
-    setLanded(null);
-    setChoices({});
-    setPhase("spin");
+    transition(() => {
+      setEngine({ pool: pool.slice(), players, queue, ti: 0, rounds: drafts });
+      setLanded(null);
+      setChoices({});
+      setPhase("spin");
+    }, "forward");
   };
 
   /* ---------- setup ---------- */
@@ -2754,7 +3720,7 @@ function Draft({ onExit, onUseFactions }) {
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1.15fr", gap: 16, marginTop: 30 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <Panel>
+              <Panel className="ti4-in" style={{ "--d": "160ms" }}>
                 <Eyebrow style={{ marginBottom: 16 }}>I · Expansions</Eyebrow>
                 {EXPANSIONS.map((e) => (
                   <div key={e.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 2px", borderBottom: `1px solid ${T.edge}` }}>
@@ -2770,11 +3736,11 @@ function Draft({ onExit, onUseFactions }) {
                   </div>
                 ))}
                 <div style={{ marginTop: 16, textAlign: "center", fontFamily: BODY, fontSize: 11, letterSpacing: "0.2em", textTransform: "uppercase", color: T.dim }}>
-                  <span style={{ fontFamily: DISPLAY, fontSize: 16, color: T.amber }}>{pool.length}</span> factions in the pool
+                  <span key={pool.length} className="ti4-num-pop" style={{ fontFamily: DISPLAY, fontSize: 16, color: T.amber }}>{pool.length}</span> factions in the pool
                 </div>
               </Panel>
 
-              <Panel>
+              <Panel className="ti4-in" style={{ "--d": "240ms" }}>
                 <Eyebrow style={{ marginBottom: 16 }}>II · Table</Eyebrow>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
                   <div>
@@ -2796,7 +3762,7 @@ function Draft({ onExit, onUseFactions }) {
               </Panel>
             </div>
 
-            <Panel>
+            <Panel className="ti4-in" style={{ "--d": "320ms" }}>
               <Eyebrow style={{ marginBottom: 6 }}>III · Commanders and bans</Eyebrow>
               <p style={{ fontFamily: BODY, fontSize: 12, color: T.dim, marginBottom: 16 }}>
                 Name each player and, if you like, ban factions they cannot be dealt.
@@ -2829,7 +3795,7 @@ function Draft({ onExit, onUseFactions }) {
                         </button>
                       </div>
                       {open && (
-                        <div style={{ padding: "0 12px 14px" }}>
+                        <div className="ti4-in" style={{ padding: "0 12px 14px", "--d": "0ms" }}>
                           {EXPANSIONS.filter((e) => exp[e.key]).map((e) => (
                             <div key={e.key}>
                               <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0 8px" }}>
@@ -2849,13 +3815,15 @@ function Draft({ onExit, onUseFactions }) {
                                         return { ...x, bans };
                                       }))}
                                       style={{
-                                        fontFamily: BODY, fontSize: 11.5, padding: "6px 11px", borderRadius: 20,
+                                        display: "flex", alignItems: "center", gap: 6,
+                                        fontFamily: BODY, fontSize: 11.5, padding: "5px 11px 5px 6px", borderRadius: 20,
                                         border: `1px solid ${on ? "rgba(217,122,106,0.5)" : T.edge}`,
                                         background: on ? "rgba(217,122,106,0.14)" : "rgba(255,255,255,0.02)",
                                         color: on ? "#e7a99b" : T.dim,
                                         textDecoration: on ? "line-through" : "none",
                                       }}
                                     >
+                                      <Sigil id={f.id} size={18} color={on ? T.faint : undefined} />
                                       {f.short}
                                     </button>
                                   );
@@ -2901,6 +3869,7 @@ function Draft({ onExit, onUseFactions }) {
     const player = engine.players[pi];
     const round = Math.floor(engine.ti / engine.players.length) + 1;
     const eligible = engine.pool.filter((f) => !player.bans[f.id]);
+    const last = engine.ti >= engine.queue.length - 1;
 
     /* The dial stays exactly as it landed, needle on the result, until
        Continue is pressed. Removing the faction on landing redrew the dial
@@ -2908,8 +3877,12 @@ function Draft({ onExit, onUseFactions }) {
        at a different faction than the one just drafted. */
     const doSpin = () => {
       if (!eligible.length || landed) return;
+      if (turning || !wheelRef.current) return;
+      Sound.unlock();
       const target = Math.floor(Math.random() * eligible.length);
-      wheelRef.current && wheelRef.current.spin(target, () => {
+      setTurning(true);
+      wheelRef.current.spin(target, () => {
+        setTurning(false);
         setLanded({ faction: eligible[target], player, playerIndex: pi });
       });
     };
@@ -2918,35 +3891,40 @@ function Draft({ onExit, onUseFactions }) {
        hand and out of the pool, then on to the next spin. */
     const advance = () => {
       const pick = landed;
-      setLanded(null);
-      setEngine((e) => {
-        let { players, pool } = e;
-        if (pick) {
-          players = players.map((p, i) => (i === pick.playerIndex ? { ...p, picks: [...p.picks, pick.faction] } : p));
-          pool = pool.filter((f) => f.id !== pick.faction.id);
-        }
-        return { ...e, players, pool, ti: e.ti + 1 };
-      });
+      const finishing = engine.ti + 1 >= engine.queue.length;
+      transition(() => {
+        setLanded(null);
+        setEngine((e) => {
+          let { players, pool } = e;
+          if (pick) {
+            players = players.map((p, i) => (i === pick.playerIndex ? { ...p, picks: [...p.picks, pick.faction] } : p));
+            pool = pool.filter((f) => f.id !== pick.faction.id);
+          }
+          return { ...e, players, pool, ti: e.ti + 1 };
+        });
+        if (finishing) setPhase("results");
+      }, finishing ? "forward" : "fade");
     };
 
     return (
       <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "18px 18px 40px", position: "relative", zIndex: 2 }}>
         <div style={{ maxWidth: 900, margin: "0 auto" }}>
-          <div style={{ display: "flex", alignItems: "center", marginBottom: 12 }}>
-            <Btn tone="ghost" size="sm" onClick={onExit}><Icon name="chevronLeft" size={12} width={7} />Menu</Btn>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+            <Btn tone="ghost" size="sm" onClick={() => (started ? setLeaving("menu") : onExit())}><Icon name="chevronLeft" size={12} width={7} />Menu</Btn>
             <div style={{ flex: 1 }} />
-            <Btn tone="ghost" size="sm" onClick={() => { setPhase("setup"); setEngine(null); setLanded(null); }}>Restart draft</Btn>
+            <SoundToggle />
+            <Btn tone="ghost" size="sm" onClick={() => (started ? setLeaving("restart") : restartDraft())}>Restart draft</Btn>
           </div>
           <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>
             {[
-              { k: "Round", v: `${round} / ${engine.rounds}` },
-              { k: "Spinning for", v: player.name, dot: colorOf(player.colorId).hex },
-              { k: "Pool left", v: engine.pool.length },
-            ].map((s) => (
+              { k: "Round", v: `${round} / ${engine.rounds}`, key: `r${round}` },
+              { k: "Spinning for", v: player.name, dot: colorOf(player.colorId).hex, key: `p${engine.ti}` },
+              { k: "Pool left", v: engine.pool.length, key: `n${engine.pool.length}` },
+            ].map((s, i) => (
               <Panel key={s.k} pad={12} style={{ flex: 1, textAlign: "center" }}>
                 <Eyebrow>{s.k}</Eyebrow>
-                <div style={{ fontFamily: DISPLAY, fontSize: 18, color: T.ice, marginTop: 6, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 24 }}>
-                  {s.dot && <span style={{ width: 11, height: 11, borderRadius: 99, background: s.dot }} />}
+                <div key={s.key} className={i === 1 ? "ti4-in-left" : "ti4-num-pop"} style={{ fontFamily: DISPLAY, fontSize: 18, color: T.ice, marginTop: 6, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 24 }}>
+                  {s.dot && <span style={{ width: 11, height: 11, borderRadius: 99, background: s.dot, boxShadow: `0 0 10px ${s.dot}` }} />}
                   {s.v}
                 </div>
               </Panel>
@@ -2959,7 +3937,7 @@ function Draft({ onExit, onUseFactions }) {
               when the dial stops. */}
           <div
             style={{
-              minHeight: 92, display: "flex", alignItems: "center", justifyContent: "center",
+              minHeight: 74, display: "flex", alignItems: "center", justifyContent: "center",
               padding: "10px 16px", marginBottom: 6, borderRadius: 13,
               border: `1px solid ${landed ? T.edgeUp : T.edge}`,
               background: landed
@@ -2975,20 +3953,11 @@ function Draft({ onExit, onUseFactions }) {
             >
               {landed ? (
                 <>
-                  <Crest factionId={landed.faction.id} color={T.amberHi} size={46} state="active" />
+                  <Crest factionId={landed.faction.id} color={colorOf(player.colorId).hex} size={42} state="active" />
                   <div style={{ minWidth: 0 }}>
                     <Eyebrow style={{ color: T.amber, letterSpacing: "0.3em" }}>Drafted</Eyebrow>
-                    <div
-                      style={{
-                        fontFamily: DISPLAY, fontWeight: 700, fontSize: 19, color: T.amberHi,
-                        lineHeight: 1.2, marginTop: 4, textShadow: "0 0 22px rgba(233,209,145,0.35)",
-                      }}
-                    >
+                    <div style={{ fontFamily: DISPLAY, fontWeight: 700, fontSize: 18, color: T.amberHi, lineHeight: 1.2, marginTop: 3 }}>
                       {landed.faction.name}
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 5, fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.16em", textTransform: "uppercase", color: T.dim }}>
-                      <span style={{ width: 9, height: 9, borderRadius: 99, flex: "none", background: colorOf(landed.player.colorId).hex }} />
-                      {landed.player.name}
                     </div>
                   </div>
                 </>
@@ -3005,7 +3974,7 @@ function Draft({ onExit, onUseFactions }) {
 
           <Wheel ref={wheelRef} list={eligible} />
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 14 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 14, minHeight: 60 }}>
             {eligible.length === 0 ? (
               <>
                 <div style={{ fontFamily: BODY, fontSize: 12.5, color: T.warn, textAlign: "center", maxWidth: 340 }}>
@@ -3013,17 +3982,19 @@ function Draft({ onExit, onUseFactions }) {
                 </div>
                 <Btn tone="solid" size="lg" onClick={advance} style={{ minWidth: 240, borderRadius: 40 }}>Continue</Btn>
               </>
-            ) : landed ? (
-              <Btn tone="solid" size="lg" onClick={advance} style={{ minWidth: 240, borderRadius: 40 }}>
-                {engine.ti >= engine.queue.length - 1 ? "Reveal results" : "Continue"}
-              </Btn>
+            ) : landed ? null : turning ? (
+              <div className="ti4-in-fade" style={{ height: 52, display: "flex", alignItems: "center", fontFamily: BODY, fontSize: 12, letterSpacing: "0.32em", textTransform: "uppercase", color: T.energy, textShadow: `0 0 18px ${hexA(T.energy, 0.6)}` }}>
+                The dial is turning
+              </div>
             ) : (
               <Btn
+                key={`spin-${engine.ti}`}
                 tone="solid"
                 size="lg"
                 accent={T.energy}
                 onClick={doSpin}
-                style={{ minWidth: 240, borderRadius: 40, color: "#04141a" }}
+                className="ti4-breathe-energy ti4-in-scale"
+                style={{ minWidth: 260, borderRadius: 40, color: "#04141a" }}
               >
                 Spin for {firstName(player.name)}
               </Btn>
@@ -3031,29 +4002,76 @@ function Draft({ onExit, onUseFactions }) {
           </div>
 
           <Rule label="Ledger" style={{ marginTop: 30 }} />
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 10 }}>
-            {engine.players.map((p, i) => (
-              <Panel key={p.id} pad={12} lift={i === pi} style={{ borderColor: i === pi ? T.amber : T.edge }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 9 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: 99, background: colorOf(p.colorId).hex }} />
-                  <span style={{ fontFamily: DISPLAY, fontSize: 13.5, color: T.ice, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
-                  <span style={{ fontFamily: MONO, fontSize: 10, color: T.faint }}>{p.picks.length}/{engine.rounds}</span>
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                  {Array.from({ length: engine.rounds }).map((_, k) => {
-                    const f = p.picks[k];
-                    return (
-                      <div key={k} style={{ display: "flex", gap: 7, alignItems: "center", fontFamily: BODY, fontSize: 12, color: f ? T.amberHi : T.faint }}>
-                        <Icon name={f ? "diamond" : "diamondOpen"} size={9} width={8} color={f ? T.amberHi : T.faint} />
-                        {f ? f.short : "—"}
-                      </div>
-                    );
-                  })}
-                </div>
-              </Panel>
-            ))}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 10 }}>
+            {engine.players.map((p, i) => {
+              const pc = colorOf(p.colorId).hex;
+              const now = i === pi && !landed;
+              return (
+                <Panel
+                  key={p.id}
+                  pad={12}
+                  lift={i === pi}
+                  style={{
+                    borderColor: i === pi ? T.amber : T.edge,
+                    boxShadow: i === pi ? `0 0 0 1px ${hexA(T.amber, 0.4)}, 0 18px 44px rgba(0,0,0,0.45), 0 0 34px -10px ${hexA(T.amber, 0.6)}` : undefined,
+                    transition: "border-color 300ms, box-shadow 400ms",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                    <span style={{ width: 9, height: 9, borderRadius: 99, background: pc, boxShadow: `0 0 8px ${pc}` }} />
+                    <span style={{ fontFamily: DISPLAY, fontSize: 13.5, color: T.ice, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
+                    {now && <span className="ti4-in-fade" style={{ fontFamily: BODY, fontSize: 9, letterSpacing: "0.2em", textTransform: "uppercase", color: T.amberHi }}>Up</span>}
+                    <span style={{ fontFamily: MONO, fontSize: 10, color: T.faint }}>{p.picks.length}/{engine.rounds}</span>
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+                    {Array.from({ length: engine.rounds }).map((_, k) => {
+                      const f = p.picks[k];
+                      return f ? (
+                        <div key={f.id} className="ti4-deal">
+                          <FactionTile id={f.id} width={50} />
+                        </div>
+                      ) : (
+                        <div key={`e${k}`} style={{ width: 50, flex: "none" }}>
+                          <div
+                            style={{
+                              width: 50, height: Math.round(50 / ART_RATIO), clipPath: chamfer(5),
+                              background: "rgba(201,162,75,0.10)", display: "flex", alignItems: "center", justifyContent: "center",
+                            }}
+                          >
+                            <Icon name="diamondOpen" size={12} width={6} color={T.faint} />
+                          </div>
+                          <div style={{ fontFamily: BODY, fontSize: 10.5, color: T.faint, textAlign: "center", marginTop: 6 }}>—</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Panel>
+              );
+            })}
           </div>
         </div>
+
+        <Modal open={!!leaving} onClose={() => setLeaving(null)} title={leaving === "restart" ? "Restart the draft?" : "Leave the draft?"} width={480}>
+          <div style={{ fontFamily: BODY, fontSize: 14, color: T.dim, lineHeight: 1.6, marginBottom: 20 }}>
+            {engine.ti} pick{engine.ti === 1 ? " has" : "s have"} been made. The draft is not saved anywhere, so they will be lost.
+          </div>
+          <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
+            <Btn tone="ghost" onClick={() => setLeaving(null)}>Keep drafting</Btn>
+            <Btn tone="danger" onClick={leaving === "restart" ? restartDraft : leaveDraft}>{leaving === "restart" ? "Restart draft" : "Leave draft"}</Btn>
+          </div>
+        </Modal>
+
+        {landed && (
+          <DraftReveal
+            key={`${landed.faction.id}-${engine.ti}`}
+            faction={landed.faction}
+            player={landed.player}
+            round={round}
+            rounds={engine.rounds}
+            last={last}
+            onContinue={advance}
+          />
+        )}
       </div>
     );
   }
@@ -3068,58 +4086,103 @@ function Draft({ onExit, onUseFactions }) {
           .filter((p) => p.factionId)
       );
     };
+    const n = engine.players.length;
+    const handCols = n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4;
+    const choose = (i, id) => {
+      const on = choices[i] === id;
+      if (!on) Sound.lock();
+      setChoices((c) => ({ ...c, [i]: on ? undefined : id }));
+    };
     return (
       <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "28px 18px 48px", position: "relative", zIndex: 2 }}>
-        <div style={{ maxWidth: 1000, margin: "0 auto" }}>
+        <div style={{ maxWidth: 1080, margin: "0 auto" }}>
           <Masthead eyebrow="The dial has spoken" title="YOUR HANDS" sub="Tap one faction each to lock it in" size={34} />
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 14, marginTop: 30 }}>
-            {engine.players.map((p, i) => (
-              <Panel key={p.id} pad={0} style={{ overflow: "hidden" }}>
-                <div style={{ height: 4, background: colorOf(p.colorId).hex }} />
-                <div style={{ padding: "16px 18px 18px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 3 }}>
-                    <span style={{ width: 12, height: 12, borderRadius: 99, background: colorOf(p.colorId).hex }} />
-                    <span style={{ fontFamily: DISPLAY, fontSize: 18, fontWeight: 700, color: T.ice }}>{p.name}</span>
+          {/* Balanced rows: four hands sit two by two, never three and one. */}
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(max(300px, calc((100% - ${(handCols - 1) * 14}px) / ${handCols})), 1fr))`, gap: 14, marginTop: 30 }}>
+            {engine.players.map((p, i) => {
+              const pc = colorOf(p.colorId).hex;
+              const chosen = choices[i];
+              return (
+                <Panel
+                  key={p.id}
+                  pad={0}
+                  className="ti4-in"
+                  style={{
+                    overflow: "hidden", "--d": `${120 + i * 90}ms`,
+                    borderColor: chosen ? hexA(T.amber, 0.6) : T.edge,
+                    transition: "border-color 360ms",
+                  }}
+                >
+                  <div style={{ height: 4, background: pc, boxShadow: `0 0 16px ${pc}` }} />
+                  <div style={{ padding: "16px 18px 18px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 3 }}>
+                      <span style={{ width: 12, height: 12, borderRadius: 99, background: pc, boxShadow: `0 0 10px ${pc}` }} />
+                      <span style={{ fontFamily: DISPLAY, fontSize: 18, fontWeight: 700, color: T.ice }}>{p.name}</span>
+                    </div>
+                    <div key={chosen || "open"} className="ti4-in-fade" style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.2em", textTransform: "uppercase", color: chosen ? T.amberHi : T.faint, marginBottom: 16 }}>
+                      {chosen ? `Locked in: ${factionOf(chosen).short}` : `Choose one of ${p.picks.length}`}
+                    </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "flex-start" }}>
+                      {p.picks.map((f, k) => {
+                        const on = chosen === f.id;
+                        const off = chosen && !on;
+                        return (
+                          <div key={f.id} className="ti4-deal" style={{ "--d": `${260 + (i * p.picks.length + k) * 70}ms` }}>
+                            <button
+                              data-pick={f.id}
+                              aria-pressed={on}
+                              aria-label={`${f.short} for ${p.name}`}
+                              onClick={() => choose(i, f.id)}
+                              className="ti4-pick"
+                              style={{
+                                display: "block", padding: 0, textAlign: "left",
+                                transform: on ? "translateY(-8px) scale(1.05)" : "none",
+                                opacity: off ? 0.62 : 1,
+                                filter: on ? `drop-shadow(0 12px 22px ${hexA(T.amber, 0.45)})` : "none",
+                              }}
+                            >
+                              <FactionTile id={f.id} width={84} dim={off} glow={on}>
+                                {on && (
+                                  <div
+                                    className="ti4-locked-stamp"
+                                    style={{
+                                      position: "absolute", left: "50%", top: "42%", padding: "4px 9px", borderRadius: 4,
+                                      border: `2px solid ${T.amberHi}`, background: "rgba(4,6,13,0.72)",
+                                      fontFamily: BODY, fontSize: 10, fontWeight: 700, letterSpacing: "0.2em", color: T.amberHi,
+                                      whiteSpace: "nowrap", boxShadow: "0 0 18px rgba(233,209,145,0.5)",
+                                    }}
+                                  >
+                                    LOCKED
+                                  </div>
+                                )}
+                              </FactionTile>
+                            </button>
+                          </div>
+                        );
+                      })}
+                      {p.picks.length === 0 && (
+                        <div style={{ fontFamily: BODY, fontSize: 12, color: T.warn }}>Bans left nothing to deal.</div>
+                      )}
+                    </div>
                   </div>
-                  <div style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.2em", textTransform: "uppercase", color: T.faint, marginBottom: 14 }}>
-                    {choices[i] ? "Locked in" : `Choose one of ${p.picks.length}`}
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-                    {p.picks.map((f, k) => {
-                      const on = choices[i] === f.id;
-                      return (
-                        <button
-                          key={f.id}
-                          onClick={() => setChoices((c) => ({ ...c, [i]: on ? undefined : f.id }))}
-                          style={{
-                            display: "flex", alignItems: "center", gap: 11, padding: "10px 12px", borderRadius: 9, textAlign: "left",
-                            border: `1px solid ${on ? T.amber : T.edge}`,
-                            background: on ? "rgba(201,162,75,0.14)" : "rgba(0,0,0,0.26)",
-                            opacity: choices[i] && !on ? 0.4 : 1,
-                          }}
-                        >
-                          <span style={{ fontFamily: MONO, fontSize: 11, color: T.amberLo, border: `1px solid ${T.edge}`, borderRadius: 5, width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
-                            {k + 1}
-                          </span>
-                          <Sigil id={f.id} size={22} color={on ? T.amberHi : T.dim} width={7} />
-                          <span style={{ fontFamily: DISPLAY, fontSize: 14, color: on ? T.amberHi : T.ice }}>{f.short}</span>
-                        </button>
-                      );
-                    })}
-                    {p.picks.length === 0 && (
-                      <div style={{ fontFamily: BODY, fontSize: 12, color: T.warn }}>Bans left nothing to deal.</div>
-                    )}
-                  </div>
-                </div>
-              </Panel>
-            ))}
+                </Panel>
+              );
+            })}
           </div>
 
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 34 }}>
             <Btn tone="ghost" onClick={onExit}>Back to menu</Btn>
-            <Btn onClick={() => { setPhase("setup"); setEngine(null); }}>Draft again</Btn>
-            <Btn tone="solid" size="lg" disabled={!allChosen} onClick={handOff}>Start game with these</Btn>
+            <Btn onClick={() => transition(() => { setPhase("setup"); setEngine(null); }, "back")}>Draft again</Btn>
+            <Btn
+              tone="solid"
+              size="lg"
+              disabled={!allChosen}
+              onClick={handOff}
+              className={allChosen ? "ti4-breathe-soft" : undefined}
+            >
+              Start game with these
+            </Btn>
           </div>
           {!allChosen && (
             <div style={{ textAlign: "center", marginTop: 12, fontFamily: BODY, fontSize: 12, color: T.faint }}>
@@ -3223,7 +4286,29 @@ function Setup({ onStart, onExit, prefill }) {
             const c = s.colorId ? colorOf(s.colorId).hex : T.faint;
             const isSpeaker = speakerSeat === i;
             return (
-              <Panel key={s.id} pad={15} lift={isSpeaker}>
+              <Panel
+                key={s.id}
+                pad={15}
+                lift={isSpeaker}
+                className="ti4-in"
+                style={{ "--d": `${120 + i * 60}ms`, position: "relative", overflow: "hidden", isolation: "isolate" }}
+              >
+                {/* the seat's faction, looking over its shoulder */}
+                {f && (
+                  <div
+                    key={f.id}
+                    className="ti4-art-in"
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute", top: 0, right: 0, width: "62%", height: 168, zIndex: -1, pointerEvents: "none",
+                      WebkitMaskImage: "linear-gradient(90deg, transparent, #000 75%), linear-gradient(180deg, #000 40%, transparent)",
+                      maskImage: "linear-gradient(90deg, transparent, #000 75%), linear-gradient(180deg, #000 40%, transparent)",
+                      WebkitMaskComposite: "source-in", maskComposite: "intersect",
+                    }}
+                  >
+                    <FactionArt id={f.id} style={{ position: "absolute", inset: 0, opacity: 0.42, backgroundPosition: "center 18%" }} />
+                  </div>
+                )}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                   <Eyebrow>Seat {i + 1}</Eyebrow>
                   <button
@@ -3241,8 +4326,10 @@ function Setup({ onStart, onExit, prefill }) {
                 </div>
 
                 <button onClick={() => setPickerFor(i)} style={{ display: "flex", alignItems: "center", gap: 13, width: "100%", textAlign: "left", padding: "4px 0 13px" }}>
-                  <Crest factionId={s.factionId} color={c} size={46} dim={!s.factionId} />
-                  <div style={{ minWidth: 0 }}>
+                  <div key={`${s.factionId}-${s.colorId}`} className="ti4-in-scale" style={{ flex: "none" }}>
+                    <Crest factionId={s.factionId} color={c} size={46} dim={!s.factionId} />
+                  </div>
+                  <div style={{ minWidth: 0, textShadow: "0 1px 8px rgba(0,0,0,0.85)" }}>
                     <div style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, color: f ? T.ice : T.faint }}>
                       {f ? f.short : "Choose faction"}
                     </div>
@@ -3358,25 +4445,24 @@ function Setup({ onStart, onExit, prefill }) {
         )}
       </div>
 
-      <Modal open={pickerFor !== null} onClose={() => setPickerFor(null)} title={`Seat ${(pickerFor ?? 0) + 1} — choose faction`} width={800}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(155px, 1fr))", gap: 8 }}>
-          {pool.map((f) => {
+      <Modal open={pickerFor !== null} onClose={() => setPickerFor(null)} title={`Seat ${(pickerFor ?? 0) + 1} — choose faction`} width={900}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))", gap: 14 }}>
+          {pool.map((f, k) => {
             const taken = usedFactions.includes(f.id) && seats[pickerFor ?? 0]?.factionId !== f.id;
             const on = seats[pickerFor ?? 0]?.factionId === f.id;
             return (
               <button
                 key={f.id}
                 disabled={taken}
-                onClick={() => { setSeat(pickerFor, { factionId: f.id }); setPickerFor(null); }}
+                aria-label={f.short}
+                onClick={() => transition(() => { setSeat(pickerFor, { factionId: f.id }); setPickerFor(null); }, "fade")}
+                className="ti4-deal"
                 style={{
-                  display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", borderRadius: 8,
-                  border: `1px solid ${on ? T.amber : T.edge}`,
-                  background: on ? "rgba(201,162,75,0.12)" : "rgba(0,0,0,0.3)",
-                  opacity: taken ? 0.22 : 1, textAlign: "left",
+                  "--d": `${k * 22}ms`, display: "flex", justifyContent: "center", padding: 0,
+                  opacity: taken ? 0.25 : 1,
                 }}
               >
-                <Sigil id={f.id} size={26} color={on ? T.amberHi : T.dim} width={6} />
-                <div style={{ fontFamily: DISPLAY, fontSize: 13, fontWeight: 600, color: T.ice }}>{f.short}</div>
+                <FactionTile id={f.id} width={88} glow={on} dim={taken} />
               </button>
             );
           })}
@@ -3390,6 +4476,8 @@ function Setup({ onStart, onExit, prefill }) {
    TOP BAR
    ============================================================ */
 const PHASE_LABEL = { strategy: "Strategy", action: "Action", status: "Status", agenda: "Agenda" };
+/* Actions that change the screen wholesale, and so animate the change. */
+const PHASE_ACTIONS = new Set(["BEGIN_ACTION_PHASE", "BEGIN_STATUS_PHASE", "BEGIN_AGENDA_PHASE", "NEXT_ROUND", "END_GAME"]);
 
 function IconBtn({ glyph, onClick, disabled, label, strong }) {
   return (
@@ -3424,7 +4512,7 @@ function TopBar({ state, dispatch, clock, onUndo, onRedo, canUndo, canRedo, onMe
     >
       <div style={{ display: "flex", alignItems: "baseline", gap: 11, flex: "none" }}>
         <span style={{ fontFamily: MONO, fontSize: 12, color: T.amber, fontWeight: 600 }}>R{state.round}</span>
-        <span style={{ fontFamily: DISPLAY, fontSize: 14, fontWeight: 600, color: T.ice, letterSpacing: "0.06em" }}>
+        <span key={state.phase} className="ti4-in-left" style={{ fontFamily: DISPLAY, fontSize: 14, fontWeight: 600, color: T.ice, letterSpacing: "0.06em" }}>
           {PHASE_LABEL[state.phase]}
         </span>
       </div>
@@ -3471,7 +4559,7 @@ function TopBar({ state, dispatch, clock, onUndo, onRedo, canUndo, canRedo, onMe
               }}
             >
               <Sigil id={p.factionId} size={19} color={c} width={7} />
-              <span style={{ fontFamily: MONO, fontSize: 15, fontWeight: 600, color: top ? T.amberHi : T.ice }}>{p.vp}</span>
+              <span key={p.vp} className="ti4-num-pop" style={{ fontFamily: MONO, fontSize: 15, fontWeight: 600, color: top ? T.amberHi : T.ice }}>{p.vp}</span>
             </div>
           );
         })}
@@ -3570,15 +4658,15 @@ function StrategyPhase({ state, dispatch }) {
     <div className="ti4-scroll" style={{ flex: 1, overflowY: "auto", padding: "18px 18px 22px", display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 16, minHeight: 56, marginBottom: 16 }}>
         {picker ? (
-          <>
-            <Sigil id={picker.factionId} size={40} color={colorOf(picker.colorId).hex} width={5.5} />
+          <div key={picker.id} className="ti4-in-left" style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            <Crest factionId={picker.factionId} color={colorOf(picker.colorId).hex} size={52} state="active" />
             <div>
               <Eyebrow>Choosing now</Eyebrow>
               <div style={{ fontFamily: DISPLAY, fontSize: 20, fontWeight: 600, color: T.ice, marginTop: 4 }}>{picker.name}</div>
             </div>
-          </>
+          </div>
         ) : (
-          <div style={{ textAlign: "center" }}>
+          <div className="ti4-in" style={{ textAlign: "center" }}>
             <Eyebrow>All cards taken</Eyebrow>
             <div style={{ fontFamily: DISPLAY, fontSize: 18, fontWeight: 600, color: T.amberHi, marginTop: 5 }}>Resolve end of strategy phase</div>
           </div>
@@ -3586,7 +4674,7 @@ function StrategyPhase({ state, dispatch }) {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
-        {STRATEGIES.map((s) => {
+        {STRATEGIES.map((s, si) => {
           const card = state.cards[s.n];
           const owner = state.players.find((p) => p.id === card.ownerId);
           const selected = swapA === s.n;
@@ -3594,25 +4682,47 @@ function StrategyPhase({ state, dispatch }) {
             <button
               key={s.n}
               onClick={() => onCard(s.n)}
+              data-n={s.n}
+              className="ti4-in ti4-watermark"
               style={{
+                "--d": `${si * 45}ms`, "--wm": s.hex,
+                position: "relative", overflow: "hidden",
                 textAlign: "left", padding: "14px 15px 13px", borderRadius: 11, minHeight: 118,
-                background: owner ? `linear-gradient(180deg, ${T.hullUp}, ${T.hull})` : "rgba(0,0,0,0.3)",
+                background: owner
+                  ? `linear-gradient(180deg, ${T.hullUp}, ${T.hull})`
+                  : `linear-gradient(135deg, ${hexA(s.hex, 0.13)}, rgba(0,0,0,0.3) 62%)`,
                 border: `1px solid ${selected ? T.amberHi : owner ? T.edgeUp : T.edge}`,
                 borderLeft: `3px solid ${s.hex}`,
-                opacity: owner && !done ? 0.6 : 1,
+                opacity: owner && !done ? 0.72 : 1,
                 display: "flex", flexDirection: "column", justifyContent: "space-between",
-                boxShadow: "0 14px 34px rgba(0,0,0,0.35)",
+                boxShadow: selected
+                  ? `0 0 0 1px ${T.amberHi}, 0 0 30px -6px ${hexA(T.amberHi, 0.7)}`
+                  : owner ? `0 14px 34px rgba(0,0,0,0.35), inset 3px 0 22px -12px ${s.hex}` : "0 14px 34px rgba(0,0,0,0.35)",
               }}
             >
-              <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+              {/* the owner's character, looking out from behind the card */}
+              {owner && (
+                <div
+                  key={owner.id}
+                  className="ti4-art-in"
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute", top: 0, bottom: 0, right: 0, width: "56%", pointerEvents: "none",
+                    WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 70%)", maskImage: "linear-gradient(90deg, transparent 0%, #000 70%)",
+                  }}
+                >
+                  <FactionArt id={owner.factionId} style={{ position: "absolute", inset: 0, opacity: 0.5, backgroundPosition: "center 18%" }} />
+                </div>
+              )}
+              <div style={{ display: "flex", alignItems: "baseline", gap: 10, position: "relative" }}>
                 <span style={{ fontFamily: MONO, fontSize: 26, fontWeight: 600, color: s.hex, lineHeight: 1 }}>{s.n}</span>
                 <span style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, letterSpacing: "0.04em", color: T.ice }}>{s.name}</span>
               </div>
-              <div style={{ marginTop: 12 }}>
+              <div style={{ marginTop: 12, position: "relative" }}>
                 {owner ? (
-                  <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                    <Sigil id={owner.factionId} size={24} color={colorOf(owner.colorId).hex} width={6} />
-                    <span style={{ fontFamily: BODY, fontSize: 12.5, color: T.dim }}>{owner.name}</span>
+                  <div key={owner.id} className="ti4-in-left" style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                    <Sigil id={owner.factionId} size={26} color={colorOf(owner.colorId).hex} width={6} />
+                    <span style={{ fontFamily: BODY, fontSize: 12.5, fontWeight: 600, color: T.ice, textShadow: "0 1px 6px rgba(0,0,0,0.9)" }}>{owner.name}</span>
                   </div>
                 ) : card.tg > 0 ? (
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -3795,15 +4905,19 @@ function ActionPhase({ state, dispatch, clock }) {
                   transform: `translate(-50%,-50%) scale(${sc})`,
                   display: "flex", flexDirection: "column", alignItems: "center", gap: 4,
                   opacity: p.passed ? 0.36 : 1, width: CHIP_W,
+                  filter: p.passed ? "grayscale(0.85)" : "none",
+                  transition: "opacity 600ms, filter 600ms",
                   zIndex: isActive ? 3 : isNext ? 2 : 1,
                 }}
               >
                 <div
+                  className={isActive ? "ti4-seat-on" : undefined}
                   style={{
                     position: "relative", width: 58, height: 58,
                     display: "flex", alignItems: "center", justifyContent: "center",
                   }}
                 >
+                  {isActive && <span className="ti4-shock" style={{ inset: 4 }} />}
                   <Crest
                     factionId={p.factionId}
                     color={c}
@@ -3911,12 +5025,18 @@ function ActionPhase({ state, dispatch, clock }) {
                 padding: `${card.pad}px ${card.pad}px ${card.pad - 2}px`, textAlign: "center",
                 border: `1px solid ${slow ? T.danger : "transparent"}`,
                 boxShadow: slow ? "0 0 38px -8px rgba(217,122,106,0.65)" : undefined,
+                position: "relative", overflow: "hidden", isolation: "isolate",
               }}
             >
-              <div style={{ display: "flex", justifyContent: "center", marginBottom: card.sigil > 50 ? 10 : 6 }}>
+              {/* the active faction's character, behind the clock */}
+              <div key={livePlayer.id} className="ti4-art-in" aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: -1 }}>
+                <FactionArt id={livePlayer.factionId} className="ti4-kenburns" style={{ position: "absolute", inset: 0, opacity: 0.42, backgroundPosition: "center 20%" }} />
+                <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${hexA(T.hullHi, 0.35)} 0%, ${hexA(T.hullSolid, 0.82)} 58%, ${T.hullSolid} 100%)` }} />
+              </div>
+              <div key={`c${livePlayer.id}`} className="ti4-in-scale" style={{ display: "flex", justifyContent: "center", marginBottom: card.sigil > 50 ? 10 : 6 }}>
                 <Crest factionId={livePlayer.factionId} color={colorOf(livePlayer.colorId).hex} size={card.sigil} state="active" />
               </div>
-              <div style={{ fontFamily: DISPLAY, fontSize: card.sigil > 50 ? 20 : 17, fontWeight: 700, color: T.ice, letterSpacing: "0.03em" }}>
+              <div key={`n${livePlayer.id}`} className="ti4-in" style={{ "--d": "80ms", fontFamily: DISPLAY, fontSize: card.sigil > 50 ? 20 : 17, fontWeight: 700, color: T.ice, letterSpacing: "0.03em", textShadow: "0 2px 12px rgba(0,0,0,0.8)" }}>
                 {livePlayer.name}
               </div>
               {card.faction && (
@@ -4151,6 +5271,27 @@ function ActionPhase({ state, dispatch, clock }) {
 /* ============================================================
    STATUS PHASE
    ============================================================ */
+/* Segments that light up as a checklist fills, and glow once it is full. */
+function Progress({ done, total }) {
+  const full = done >= total;
+  return (
+    <div style={{ display: "flex", gap: 5 }} aria-hidden="true">
+      {Array.from({ length: total }).map((_, i) => (
+        <span
+          key={i}
+          style={{
+            width: 26, height: 5, borderRadius: 99,
+            background: i < done ? `linear-gradient(90deg, ${T.amber}, ${T.amberHi})` : "rgba(201,162,75,0.14)",
+            boxShadow: i < done ? `0 0 ${full ? 14 : 8}px ${hexA(T.amberHi, full ? 0.75 : 0.4)}` : "none",
+            transform: i < done ? "scaleY(1.25)" : "none",
+            transition: `background 300ms ${i * 20}ms, box-shadow 400ms, transform 420ms var(--e-spring)`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function StatusPhase({ state, dispatch }) {
   const [askMecatol, setAskMecatol] = useState(false);
   const done = state.statusSteps.filter(Boolean).length;
@@ -4162,7 +5303,7 @@ function StatusPhase({ state, dispatch }) {
   return (
     <div className="ti4-scroll" style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column" }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))", gap: 14, alignItems: "start" }}>
-        <Panel pad={14}>
+        <Panel pad={14} className="ti4-in" style={{ "--d": "120ms" }}>
           <Eyebrow style={{ padding: "0 12px 8px" }}>Status phase, in order</Eyebrow>
           {STATUS_STEPS.map((step, i) => (
             <CheckRow
@@ -4175,7 +5316,7 @@ function StatusPhase({ state, dispatch }) {
           ))}
         </Panel>
 
-        <Panel pad={16}>
+        <Panel pad={16} className="ti4-in" style={{ "--d": "200ms" }}>
           <Eyebrow>Score objectives</Eyebrow>
           <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 9 }}>
             {state.players.map((p) => (
@@ -4191,7 +5332,8 @@ function StatusPhase({ state, dispatch }) {
       <div style={{ flex: 1 }} />
 
       <div style={{ marginTop: 18, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-        <span style={{ fontFamily: BODY, fontSize: 12, color: T.faint }}>{done} of 8 steps done</span>
+        <Progress done={done} total={STATUS_STEPS.length} />
+        <span style={{ fontFamily: BODY, fontSize: 12, color: done === STATUS_STEPS.length ? T.amberHi : T.faint, transition: "color 300ms" }}>{done} of {STATUS_STEPS.length} steps done</span>
         {state.custodiansTaken ? (
           <>
             <Btn tone="solid" size="lg" style={{ minWidth: 330, fontFamily: DISPLAY, fontSize: 15 }} onClick={toAgenda}>Go to agenda phase</Btn>
@@ -4239,7 +5381,7 @@ function AgendaPhase({ state, dispatch }) {
   return (
     <div className="ti4-scroll" style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column" }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))", gap: 14, alignItems: "start" }}>
-        <Panel pad={14}>
+        <Panel pad={14} className="ti4-in" style={{ "--d": "120ms" }}>
           <Eyebrow style={{ padding: "0 12px 4px" }}>The council in session</Eyebrow>
           {sections.map((sec, si) => (
             <div key={sec.title}>
@@ -4261,7 +5403,7 @@ function AgendaPhase({ state, dispatch }) {
           ))}
         </Panel>
 
-        <Panel pad={16}>
+        <Panel pad={16} className="ti4-in" style={{ "--d": "200ms" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
             <Eyebrow>Unspent influence</Eyebrow>
             <div style={{ flex: 1 }} />
@@ -4346,7 +5488,8 @@ function AgendaPhase({ state, dispatch }) {
       <div style={{ flex: 1 }} />
 
       <div style={{ marginTop: 18, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-        <span style={{ fontFamily: BODY, fontSize: 12, color: T.faint }}>{doneCount} of {AGENDA_STEP_COUNT} steps done</span>
+        <Progress done={doneCount} total={AGENDA_STEP_COUNT} />
+        <span style={{ fontFamily: BODY, fontSize: 12, color: doneCount === AGENDA_STEP_COUNT ? T.amberHi : T.faint, transition: "color 300ms" }}>{doneCount} of {AGENDA_STEP_COUNT} steps done</span>
         <Btn tone="solid" size="lg" style={{ minWidth: 330, fontFamily: DISPLAY, fontSize: 15 }} onClick={() => dispatch({ type: "NEXT_ROUND" })}>
           Start round {state.round + 1}
         </Btn>
@@ -4378,14 +5521,17 @@ function VpChart({ state }) {
           {series.map((s, i) => (
             <text key={i} x={xs(i)} y={H - 8} textAnchor="middle" fill={T.faint} fontSize="11" fontFamily={MONO}>R{s.round}</text>
           ))}
-          {state.players.map((p) => (
+          {state.players.map((p, pi) => (
             <g key={p.id}>
-              <polyline
-                points={series.map((s, i) => `${xs(i)},${ys(s.vps[p.id] ?? 0)}`).join(" ")}
+              <path
+                d={series.map((s, i) => `${i ? "L" : "M"}${xs(i)},${ys(s.vps[p.id] ?? 0)}`).join(" ")}
+                pathLength="1" strokeDasharray="1" className="ti4-draw"
+                style={{ "--d": `${300 + pi * 140}ms`, filter: `drop-shadow(0 0 4px ${hexA(colorOf(p.colorId).hex, 0.6)})` }}
                 fill="none" stroke={colorOf(p.colorId).hex} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" opacity="0.9"
               />
               {series.map((s, i) => (
-                <circle key={i} cx={xs(i)} cy={ys(s.vps[p.id] ?? 0)} r="3" fill={colorOf(p.colorId).hex} />
+                <circle key={i} cx={xs(i)} cy={ys(s.vps[p.id] ?? 0)} r="3" fill={colorOf(p.colorId).hex}
+                  className="ti4-in-fade" style={{ "--d": `${500 + pi * 140 + i * 90}ms` }} />
               ))}
             </g>
           ))}
@@ -4425,7 +5571,7 @@ function TimeAtTable({ players, totalMs }) {
               </div>
             </div>
             <div style={{ flex: 1, minWidth: 50, height: 12, borderRadius: 99, background: "rgba(0,0,0,0.42)", border: `1px solid ${T.edge}`, overflow: "hidden" }}>
-              <div style={{ width: `${(p.totalMs / max) * 100}%`, height: "100%", background: `linear-gradient(90deg, ${colorOf(p.colorId).hex}55, ${colorOf(p.colorId).hex})` }} />
+              <div className="ti4-grow" style={{ "--d": `${400 + i * 110}ms`, width: `${(p.totalMs / max) * 100}%`, height: "100%", background: `linear-gradient(90deg, ${colorOf(p.colorId).hex}55, ${colorOf(p.colorId).hex})`, boxShadow: `0 0 12px ${hexA(colorOf(p.colorId).hex, 0.5)}` }} />
             </div>
             <div style={{ textAlign: "right", flex: "none", width: 128 }}>
               <div style={{ fontFamily: MONO, fontSize: 15, color: T.ice, fontWeight: 600 }}>{fmtClock(p.totalMs)}</div>
@@ -4444,6 +5590,39 @@ function TimeAtTable({ players, totalMs }) {
   );
 }
 
+/* A one-off burst of confetti in the winner's colour, falling once. */
+function Confetti({ seed, color }) {
+  const bits = useMemo(() => {
+    const rnd = seeded(String(seed));
+    const palette = [color, color, T.amberHi, T.amber, T.ice];
+    return Array.from({ length: 80 }, (_, i) => ({
+      left: `${(rnd() * 100).toFixed(1)}%`,
+      x: `${Math.round((rnd() - 0.5) * 260)}px`,
+      rot: `${Math.round((rnd() - 0.5) * 1440)}deg`,
+      t: `${Math.round(2600 + rnd() * 2200)}ms`,
+      d: `${Math.round(300 + rnd() * 1600)}ms`,
+      w: 5 + Math.round(rnd() * 6),
+      h: 8 + Math.round(rnd() * 8),
+      c: palette[i % palette.length],
+      round: rnd() > 0.7,
+    }));
+  }, [seed, color]);
+  return (
+    <div aria-hidden="true" style={{ position: "fixed", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: 40 }}>
+      {bits.map((b, i) => (
+        <span
+          key={i}
+          className="ti4-confetti"
+          style={{
+            left: b.left, width: b.w, height: b.round ? b.w : b.h, borderRadius: b.round ? 99 : 2, background: b.c,
+            "--x": b.x, "--rot": b.rot, "--t": b.t, "--d": b.d,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
   const ranked = [...state.players].sort((a, b) => b.vp - a.vp || a.totalMs - b.totalMs);
   const winner = ranked[0];
@@ -4452,16 +5631,34 @@ function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
     <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "32px 22px 44px", position: "relative", zIndex: 2 }}>
       <div style={{ maxWidth: 1000, margin: "0 auto" }}>
         <div style={{ textAlign: "center", marginBottom: 28 }}>
-          <Eyebrow style={{ letterSpacing: "0.42em", color: T.amber }}>The imperium has a new throne</Eyebrow>
-          <div style={{ display: "flex", justifyContent: "center", margin: "22px 0 14px" }}>
-            <Crest factionId={winner.factionId} color={colorOf(winner.colorId).hex} size={96} state="active" />
+          <Confetti seed={state.gameId || winner.id} color={colorOf(winner.colorId).hex} />
+          <div className="ti4-in-fade">
+            <Eyebrow style={{ letterSpacing: "0.42em", color: T.amber }}>The imperium has a new throne</Eyebrow>
           </div>
-          <GoldTitle size={30}>{winner.name}</GoldTitle>
+          <div style={{ position: "relative", display: "flex", justifyContent: "center", margin: "26px 0 50px" }}>
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute", left: "50%", top: "50%", width: 560, height: 560, marginLeft: -280, marginTop: -280, pointerEvents: "none",
+                background: `radial-gradient(circle, ${hexA(factionOf(winner.factionId)?.c || T.amber, 0.6)} 0%, rgba(0,0,0,0) 62%)`,
+              }}
+              className="ti4-in-fade"
+            />
+            <div style={{ position: "relative" }}>
+              <HoloCard id={winner.factionId} height={320} enterDelay="150ms" inPage />
+              <div className="ti4-stamp" style={{ position: "absolute", left: "50%", bottom: -36, marginLeft: -38, animationDelay: "800ms" }}>
+                <Crest factionId={winner.factionId} color={colorOf(winner.colorId).hex} size={76} state="active" />
+              </div>
+            </div>
+          </div>
+          <div className="ti4-name-in" style={{ animationDelay: "900ms" }}>
+            <GoldTitle size={34} shine>{winner.name}</GoldTitle>
+          </div>
           <div style={{ fontFamily: BODY, fontSize: 13, color: T.dim, marginTop: 8 }}>
             {factionOf(winner.factionId)?.name} · {winner.vp} victory points
           </div>
           <div style={{ fontFamily: MONO, fontSize: 13, color: T.faint, marginTop: 14 }}>
-            {state.round} rounds · {fmtClock(clock.game)}
+            {state.round} round{state.round === 1 ? "" : "s"} · {fmtClock(clock.game)}
           </div>
           <div style={{ fontFamily: BODY, fontSize: 11.5, color: T.amberLo, marginTop: 10, letterSpacing: "0.1em", textTransform: "uppercase" }}>
             Saved to the archive
@@ -4556,7 +5753,7 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
       </div>
 
       {tab === "game" && (
-        <div>
+        <div key="game" className="ti4-in" style={{ "--d": "0ms" }}>
           <Eyebrow>Speaker</Eyebrow>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "11px 0 7px" }}>
             {state.players.map((p) => {
@@ -4670,7 +5867,7 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
       )}
 
       {tab === "log" && (
-        <div>
+        <div key="log" className="ti4-in" style={{ "--d": "0ms" }}>
           <div style={{ fontFamily: BODY, fontSize: 12, color: T.faint, marginBottom: 12 }}>
             {depth} step{depth === 1 ? "" : "s"} available to undo. Newest first.
           </div>
@@ -4702,6 +5899,38 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
   );
 }
 
+/* Announces each new phase across the middle of the screen and gets out of
+   the way. It never takes a tap: play carries on underneath it. */
+const CURTAIN_SUB = {
+  strategy: "Choose your strategy cards",
+  action: "Take your turns in initiative order",
+  status: "Score, refresh and ready",
+  agenda: "The Galactic Council convenes",
+};
+function PhaseCurtain({ round, phase, fresh, first }) {
+  return (
+    <div
+      className="ti4-curtain"
+      aria-hidden="true"
+      style={{
+        position: "fixed", left: 0, right: 0, top: "50%", transform: "translateY(-50%)", zIndex: 70, pointerEvents: "none",
+        padding: "34px 20px 36px", textAlign: "center",
+        background: "linear-gradient(180deg, rgba(4,6,13,0) 0%, rgba(4,6,13,0.86) 26%, rgba(4,6,13,0.86) 74%, rgba(4,6,13,0) 100%)",
+      }}
+    >
+      <div className="ti4-curtain-line" style={{ height: 1, width: "min(560px, 80vw)", margin: "0 auto 18px", background: `linear-gradient(90deg, transparent, ${T.amber}, transparent)` }} />
+      <Eyebrow style={{ color: T.amber, letterSpacing: "0.5em" }}>{fresh ? `Round ${round} begins` : `Round ${round}`}</Eyebrow>
+      <div className="ti4-curtain-title" style={{ marginTop: 10 }}>
+        <GoldTitle size={44} style={{ letterSpacing: "inherit" }}>{(PHASE_LABEL[phase] || "").toUpperCase()} PHASE</GoldTitle>
+      </div>
+      <div className="ti4-in" style={{ "--d": "420ms", fontFamily: BODY, fontSize: 12.5, letterSpacing: "0.22em", textTransform: "uppercase", color: T.dim, marginTop: 12 }}>
+        {phase === "action" && first ? `${first.name} opens` : CURTAIN_SUB[phase]}
+      </div>
+      <div className="ti4-curtain-line" style={{ height: 1, width: "min(560px, 80vw)", margin: "18px auto 0", background: `linear-gradient(90deg, transparent, ${T.amber}, transparent)` }} />
+    </div>
+  );
+}
+
 function Toast({ message }) {
   if (!message) return null;
   return (
@@ -4724,6 +5953,7 @@ function VictoryBanner({ state, onEnd }) {
   if (!reached.length) return null;
   return (
     <div
+      className="ti4-sheen ti4-in-fade"
       style={{
         display: "flex", alignItems: "center", justifyContent: "center", gap: 14,
         padding: "11px 16px", background: "rgba(201,162,75,0.16)",
@@ -4759,6 +5989,33 @@ export default function Extracomputer() {
   const toastTimer = useRef(null);
   const saveTimer = useRef(null);
   const archived = useRef({});
+  useTouchFeedback();
+
+  /* Moving between whole screens goes through a View Transition. */
+  const go = useCallback((next, kind = "forward") => transition(() => setMode(next), kind), []);
+
+  /* Phase and round changes play through the same transition and raise the
+     curtain announcing the new phase. Undo and redo stay quiet: they are
+     corrections, not news. */
+  const quiet = useRef(0);
+  const vdispatch = useCallback((action) => {
+    if (PHASE_ACTIONS.has(action.type)) transition(() => dispatch(action), "forward");
+    else dispatch(action);
+  }, [dispatch]);
+  const [curtain, setCurtain] = useState(null);
+  const lastPhase = useRef(null);
+  useEffect(() => {
+    const key = `${state.stage}|${state.round}|${state.phase}`;
+    const prev = lastPhase.current;
+    lastPhase.current = key;
+    if (!prev || prev === key) return;
+    /* an undone phase change takes its announcement with it */
+    if (Date.now() - quiet.current < 600 || state.stage !== "playing" || mode !== "game") { setCurtain(null); return; }
+    const prevRound = Number(prev.split("|")[1]);
+    setCurtain({ id: key + Date.now(), round: state.round, phase: state.phase, fresh: state.round !== prevRound || !prev.startsWith("playing") });
+    const t = setTimeout(() => setCurtain(null), 2400);
+    return () => clearTimeout(t);
+  }, [state.stage, state.round, state.phase, mode]);
 
   const say = useCallback((msg) => {
     setToast(msg);
@@ -4878,8 +6135,8 @@ export default function Extracomputer() {
     };
   }, [mode, state.stage]);
 
-  const doUndo = useCallback(() => { const l = undo(); if (l) say(`Undone — ${l}`); }, [undo, say]);
-  const doRedo = useCallback(() => { const l = redo(); if (l) say(`Redone — ${l}`); }, [redo, say]);
+  const doUndo = useCallback(() => { quiet.current = Date.now(); const l = undo(); if (l) say(`Undone — ${l}`); }, [undo, say]);
+  const doRedo = useCallback(() => { quiet.current = Date.now(); const l = redo(); if (l) say(`Redone — ${l}`); }, [redo, say]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -4902,34 +6159,42 @@ export default function Extracomputer() {
     });
   }, []);
 
-  const goHome = () => { setMenuOpen(false); setMode("home"); };
+  const goHome = () => transition(() => { setMenuOpen(false); setMode("home"); }, "back");
 
+  /* The archiving is awaited first, so the transition only wraps the
+     synchronous swap of screens. */
   const abandon = async () => {
     setMenuOpen(false);
     const wrote = await archiveInProgress();
-    setPrefill(null);
-    dispatch({ type: "RESET" });
-    setMode("home");
+    transition(() => {
+      setPrefill(null);
+      dispatch({ type: "RESET" });
+      setMode("home");
+    }, "back");
     if (wrote) say("Unfinished game filed in the archive");
   };
 
   const startFresh = async () => {
     const wrote = await archiveInProgress();
-    setPrefill(null);
-    dispatch({ type: "RESET" });
-    setMode("game");
+    transition(() => {
+      setPrefill(null);
+      dispatch({ type: "RESET" });
+      setMode("game");
+    }, "forward");
     if (wrote) say("Previous game filed in the archive");
   };
 
   const startFromDraft = async (players) => {
     const wrote = await archiveInProgress();
-    setPrefill(players);
-    dispatch({ type: "RESET" });
-    setMode("game");
+    transition(() => {
+      setPrefill(players);
+      dispatch({ type: "RESET" });
+      setMode("game");
+    }, "forward");
     if (wrote) say("Previous game filed in the archive");
   };
 
-  const resume = () => { restore(resumable); setResumable(null); setMode("game"); };
+  const resume = () => transition(() => { restore(resumable); setResumable(null); setMode("game"); }, "forward");
 
   const galaxyOn = state.options.galaxy !== false;
 
@@ -4947,8 +6212,8 @@ export default function Extracomputer() {
         archiveCount={archive.length}
         onResume={resume}
         onNewGame={startFresh}
-        onDraft={() => setMode("draft")}
-        onArchive={() => setMode("archive")}
+        onDraft={() => go("draft")}
+        onArchive={() => go("archive")}
       />
     );
   } else if (mode === "draft") {
@@ -4962,7 +6227,7 @@ export default function Extracomputer() {
       <Setup
         prefill={prefill}
         onExit={goHome}
-        onStart={(cfg) => { setPrefill(null); dispatch({ type: "START_GAME", ...cfg }); }}
+        onStart={(cfg) => transition(() => { setPrefill(null); dispatch({ type: "START_GAME", ...cfg }); }, "forward")}
       />
     );
   } else if (state.stage === "ended") {
@@ -4971,7 +6236,7 @@ export default function Extracomputer() {
         state={state}
         clock={clock}
         onMenu={goHome}
-        onArchive={() => setMode("archive")}
+        onArchive={() => go("archive")}
         onNewGame={startFresh}
       />
     );
@@ -4980,7 +6245,7 @@ export default function Extracomputer() {
       <>
         <TopBar
           state={state}
-          dispatch={dispatch}
+          dispatch={vdispatch}
           clock={clock}
           onUndo={doUndo}
           onRedo={doRedo}
@@ -4992,7 +6257,7 @@ export default function Extracomputer() {
           onToggleBattle={toggleBattle}
         />
 
-        <VictoryBanner state={state} onEnd={() => dispatch({ type: "END_GAME" })} />
+        <VictoryBanner state={state} onEnd={() => vdispatch({ type: "END_GAME" })} />
 
         {state.pausedAt && (
           <div style={{ padding: "9px 16px", textAlign: "center", background: "rgba(201,162,75,0.07)", borderBottom: `1px solid ${T.edge}`, flex: "none" }}>
@@ -5003,28 +6268,28 @@ export default function Extracomputer() {
         )}
 
         <div key={state.phase + state.round} className="ti4-rise" style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, position: "relative", zIndex: 2 }}>
-          {state.phase === "strategy" && <StrategyPhase state={state} dispatch={dispatch} />}
-          {state.phase === "action" && <ActionPhase state={state} dispatch={dispatch} clock={clock} />}
-          {state.phase === "status" && <StatusPhase state={state} dispatch={dispatch} />}
-          {state.phase === "agenda" && state.agenda && <AgendaPhase state={state} dispatch={dispatch} />}
+          {state.phase === "strategy" && <StrategyPhase state={state} dispatch={vdispatch} />}
+          {state.phase === "action" && <ActionPhase state={state} dispatch={vdispatch} clock={clock} />}
+          {state.phase === "status" && <StatusPhase state={state} dispatch={vdispatch} />}
+          {state.phase === "agenda" && state.agenda && <AgendaPhase state={state} dispatch={vdispatch} />}
         </div>
 
         <ScoresPanel
           open={scoresOpen}
           onClose={() => setScoresOpen(false)}
           state={state}
-          dispatch={dispatch}
-          onEnd={() => { setScoresOpen(false); dispatch({ type: "END_GAME" }); }}
+          dispatch={vdispatch}
+          onEnd={() => { setScoresOpen(false); vdispatch({ type: "END_GAME" }); }}
         />
         <MenuModal
           open={menuOpen}
           onClose={() => setMenuOpen(false)}
           state={state}
-          dispatch={dispatch}
+          dispatch={vdispatch}
           depth={depth}
           onHome={goHome}
           onNewGame={abandon}
-          onEndGame={() => { setMenuOpen(false); dispatch({ type: "END_GAME" }); }}
+          onEndGame={() => { setMenuOpen(false); vdispatch({ type: "END_GAME" }); }}
         />
       </>
     );
@@ -5040,7 +6305,16 @@ export default function Extracomputer() {
         slow={!!state.pausedAt}
         battle={battle && mode === "game" && state.stage === "playing"}
       />
-      {body}
+      {/* One named layer for View Transitions, so the galaxy behind it stays
+          live while screens trade places. */}
+      <div
+        key={mode === "game" ? `game-${state.stage}` : mode}
+        className={VT_SUPPORTED ? undefined : "ti4-screen-in"}
+        style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", position: "relative", viewTransitionName: "screen" }}
+      >
+        {body}
+      </div>
+      {curtain && <PhaseCurtain key={curtain.id} {...curtain} players={state.players} first={initiativeOrder(state)[0]} />}
       <Toast message={toast} />
     </div>
   );
