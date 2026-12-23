@@ -4,7 +4,7 @@ const { makeHost } = require('../harness');
 const { app } = makeHost();
 const { SEAT_PAD_X: PX, SEAT_PAD_TOP: PT, SEAT_PAD_BOTTOM: PB,
         CHIP_W, CHIP_H, SPEAKER_OVERHANG: OVER, centreCardLayout,
-        seatSlots, seatScale, CARD_ART } = app;
+        seatSlots, seatScale } = app;
 
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -84,7 +84,6 @@ ok(worstBottom >= 0, `the card stays inside the ring (tightest ${worstBottom.toF
 for (const [name, W, H] of screens.slice(0, 5)) for (const n of [4, 6, 8]) {
   const L = centreCardLayout(W, H, n);
   ok(L.mode === 'centre' && L.w >= W * 0.45 && L.h >= 240, `${name} n=${n}: the turn card is big (${L.w}x${L.h})`);
-  ok(L.w - L.h * CARD_ART > L.w * 0.5, `${name} n=${n}: the whole portrait leaves half the card for the name`);
 }
 
 console.log(`  heat by round: ${[1,2,3,4,5,6,8].map(r => `R${r} ${app.roundHeat(r).toFixed(2)}`).join('  ')}`);

@@ -12,7 +12,7 @@ const EXPORTS = [
   "toArchiveRecord", "factionTotals", "commanderTotals", "roundHeat", "centreCardLayout",
   "seatSlots", "seatScale", "ringFits", "makeBattle",
   "SEAT_PAD_X", "SEAT_PAD_TOP", "SEAT_PAD_BOTTOM", "CHIP_W", "CHIP_H", "SPEAKER_OVERHANG",
-  "Extracomputer", "T", "hexToRgb", "standings", "CARD_ART", "factionLine", "STRATEGY_MARK",
+  "Extracomputer", "T", "hexToRgb", "standings", "factionLine", "STRATEGY_MARK",
 ];
 
 function makeHost() {

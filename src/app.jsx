@@ -234,7 +234,24 @@ function Sigil({ id, size = 40, color, width, style }) {
 }
 
 /* The character painting off a faction's sheet. */
-function FactionArt({ id, style, className, dim }) {
+/* Where the eyes are in each painting, as a fraction of its height. A frame
+   that is not the painting's own shape has to crop it, and a crop without a
+   face in it is just texture. */
+const EYES = {
+  arborec: 0.3, argent: 0.19, creuss: 0.22, crimson: 0.27, deepwrought: 0.29, empyrean: 0.2, firmament: 0.35, hacan: 0.2,
+  jolnar: 0.16, keleres: 0.11, l1z1x: 0.21, lastbastion: 0.21, letnev: 0.21, mahact: 0.19, mentak: 0.12, muaat: 0.22,
+  naalu: 0.12, naazrokha: 0.21, nekro: 0.55, nomad: 0.15, norr: 0.36, ralnel: 0.26, saar: 0.17, sol: 0.22, titans: 0.14,
+  vuilraith: 0.34, winnu: 0.14, xxcha: 0.3, yin: 0.15, yssaril: 0.25,
+};
+/* background-position that puts the eyes `at` that far down a frame of the
+   given width/height, without ever pulling the painting off its edges */
+function facing(id, aspect, at = 0.42) {
+  const tall = aspect * (808 / 520);
+  if (tall <= 1.001) return "center top";
+  return `center ${(100 * clamp((at - (EYES[id] || 0.2) * tall) / (1 - tall), 0, 1)).toFixed(1)}%`;
+}
+
+function FactionArt({ id, style, className, dim, aspect }) {
   const src = FART[id];
   return (
     <div
@@ -243,7 +260,7 @@ function FactionArt({ id, style, className, dim }) {
       style={{
         backgroundColor: (factionOf(id) || {}).c || T.hullSolid,
         backgroundImage: src ? `url("${src}")` : undefined,
-        backgroundSize: "cover", backgroundPosition: "center top",
+        backgroundSize: "cover", backgroundPosition: aspect ? facing(id, aspect) : "center top",
         filter: dim ? "grayscale(0.85) brightness(0.55)" : undefined,
         ...style,
       }}
@@ -441,11 +458,10 @@ function ringFits(ringW, n) {
    the seats above that width say how high it may reach, and the biggest
    card wins. `y` is its centre, in pixels down the ring's inner box. */
 const CHIP_HALF_H = CHIP_H / 2;
-const CARD_GAP = 12;
+const CARD_GAP = 18;
 const CARD_MIN_H = 150;
-const CARD_MAX = { w: 860, h: 440 };
-const CARD_WIDEST = 2.35;               // width over height; wider reads as a strip
-const CARD_ART = 520 / 808;             // the portraits' own shape, so none is cropped
+const CARD_MAX = { w: 820, h: 400 };
+const CARD_WIDEST = 2.3;                // width over height; wider reads as a strip
 const BANNER_TIER = { mode: "banner", w: 0, h: 0, y: 0 };
 
 function centreCardLayout(ringW, ringH, seats) {
@@ -724,100 +740,85 @@ function makeBattle(W, H) {
   return { st, step };
 }
 
-/* ---------- the nebula ----------
-   Gas and dust in the galaxy's two arms, computed once and then only ever
-   drawn as a rotating picture. Two paintings of the same clouds: cold for
-   the early rounds, burning for the late ones.
-
-   Colour is a ramp from shadow to light, never warm paint on black: a dim
-   orange is brown, and brown is mud. Shadows are always blue or violet, and
-   only the brightest gas is allowed any warmth. */
+/* ---------- the deep sky ----------
+   What a long exposure shows: a band of very many, very small stars, with
+   dark lanes through it, on a sky that is almost black. No clouds and no
+   colour of its own. It is painted once at the screen's own resolution, one
+   star to a pixel, so it can never look soft or blocky, and it sits on its
+   own canvas behind the moving stars and is never redrawn. */
 const WARP_MS = 1500;
-const NEBULA_REACH = 1.5;     // how far the clouds extend, in units of R
-let NEBULA = null;
-const SKY = {
-  cold: { a: [22, 46, 122], b: [8, 84, 112], hi: [96, 150, 196] },      // sapphire into teal, ice on the crests
-  hot: { a: [66, 34, 148], b: [24, 62, 156], hi: [206, 128, 190] },     // violet into cobalt, rose on the crests
-};
-function nebula() {
-  if (NEBULA) return NEBULA;
-  const N = 512;
-  const make = () => {
-    const cv = document.createElement("canvas");
-    cv.width = N; cv.height = N;
-    const c = cv.getContext("2d");
-    const img = c && c.createImageData ? c.createImageData(N, N) : null;
-    return img && img.data ? { cv, c, img } : null;
-  };
-  const cold = make(), hot = make();
-  if (!cold || !hot) return null;
-
-  /* value noise on a table, so it is quick and the same every time */
+function paintDeepSky(cv) {
+  const c = cv && cv.getContext && cv.getContext("2d");
+  if (!c || !c.createImageData) return;
+  const rect = cv.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = cv.width = Math.max(1, Math.round(rect.width * dpr));
+  const H = cv.height = Math.max(1, Math.round(rect.height * dpr));
   const rnd = seeded("mecatol");
+
+  /* value noise on a table: quick, and the same sky every time */
   const tab = new Float32Array(65536);
   for (let i = 0; i < tab.length; i++) tab[i] = rnd();
   const noise = (x, y) => {
     const xi = Math.floor(x), yi = Math.floor(y);
     let fx = x - xi, fy = y - yi;
-    fx = fx * fx * fx * (fx * (fx * 6 - 15) + 10); fy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
     const y0 = (yi & 255) << 8, y1 = ((yi + 1) & 255) << 8, x0 = xi & 255, x1 = (xi + 1) & 255;
     const a = tab[y0 + x0] + (tab[y0 + x1] - tab[y0 + x0]) * fx;
     const b = tab[y1 + x0] + (tab[y1 + x1] - tab[y1 + x0]) * fx;
     return a + (b - a) * fy;
   };
-  const fbm = (x, y, oct) => {
-    let v = 0, a = 0.5;
-    for (let k = 0; k < oct; k++) {
-      v += a * noise(x, y);
-      const nx = 1.62 * x + 1.18 * y + 11.3;
-      y = 1.62 * y - 1.18 * x + 5.7;
-      x = nx; a *= 0.5;
-    }
-    return v;
-  };
-  const step = (lo, hi, v) => { const t = clamp((v - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); };
+  const fbm = (x, y) => 0.5 * noise(x, y) + 0.27 * noise(x * 2.1 + 9, y * 2.1 + 4) + 0.15 * noise(x * 4.3 + 2, y * 4.3 + 17) + 0.08 * noise(x * 8.7 + 31, y * 8.7 + 5);
 
-  for (let j = 0; j < N; j++) {
-    for (let i = 0; i < N; i++) {
-      const x = (i / N) * 2 - 1, y = (j / N) * 2 - 1;
-      const r = Math.hypot(x, y);
-      if (r >= 1) continue;
-      const u = r * NEBULA_REACH;                 // radius in the stars' own units
-      const th = Math.atan2(y, x);
-      const wx = fbm(x * 2.2 + 3, y * 2.2 + 7, 3), wy = fbm(x * 2.2 + 19, y * 2.2 + 1, 3);
-      const arm = 0.5 + 0.5 * Math.cos(2 * (th - 2.5 * u) + (wx - 0.44) * 3.2);
-      const gas = fbm(x * 4.2 + wx * 2.6, y * 4.2 + wy * 2.6, 5);
-      const dust = fbm(x * 7 + wy * 3 + 31, y * 7 + wx * 3 + 13, 4);
-      const edge = 1 - step(0.55, 1, r);
-      let d = Math.pow(step(0.26, 0.86, gas), 1.25) * (0.30 + 0.70 * arm) * edge;
-      d *= 1 - 0.62 * step(0.46, 0.68, dust) * step(0.06, 0.3, r);
-      /* the filaments: a ridge wherever the noise crosses its middle */
-      const vein = Math.pow(1 - Math.abs(2 * fbm(x * 5 + wy * 3.4 + 9, y * 5 + wx * 3.4 + 27, 4) - 0.94), 7);
-      const core = Math.exp(-u * u * 7) * (0.4 + 0.6 * gas);
-      const hue = step(0.34, 0.6, fbm(x * 1.5 + 40, y * 1.5 + 23, 3));
-      /* both are rolled off, so no one patch outshines the names over it */
-      const body = 0.72 * (1 - Math.exp(-1.7 * (d + core * 0.3)));
-      const lit = 0.42 * (1 - Math.exp(-2 * (d * (0.25 * d + 0.9 * vein * step(0.08, 0.4, d)) + core * 0.14)));
-      const g = (rnd() - 0.5) * 2.2;                     // dither: dark gradients band otherwise
-      const o = (j * N + i) * 4;
-      const paint = (img, a, b, hi) => {
-        for (let k = 0; k < 3; k++) {
-          img.data[o + k] = clamp(body * (a[k] + (b[k] - a[k]) * hue) + lit * hi[k] + g, 0, 255);
-        }
-        img.data[o + 3] = 255;
-      };
-      paint(cold.img, SKY.cold.a, SKY.cold.b, SKY.cold.hi);
-      paint(hot.img, SKY.hot.a, SKY.hot.b, SKY.hot.hi);
-    }
+  /* the band runs corner to corner; `across` is the distance from its spine */
+  const D = Math.hypot(W, H), A = -0.42, ca = Math.cos(A), sa = Math.sin(A);
+  const band = (x, y) => {
+    const u = ((x - W / 2) * ca + (y - H * 0.46) * sa) / D, v = (-(x - W / 2) * sa + (y - H * 0.46) * ca) / D;
+    const across = v + (fbm(u * 5 + 40, 3) - 0.5) * 0.10;
+    const body = Math.exp(-(across * across) / 0.013);
+    const lane = Math.exp(-Math.pow((across + 0.012) / 0.022, 2)) * clamp((fbm(u * 9 + 3, v * 16 + 8) - 0.34) * 4, 0, 1);
+    return { body: body * (0.35 + 1.1 * fbm(u * 8 + 11, v * 8 + 21)), lane };
+  };
+
+  /* the light between the stars: small, smooth and dithered, then scaled up */
+  const gw = 240, gh = Math.max(1, Math.round((gw * H) / W));
+  const g = document.createElement("canvas");
+  g.width = gw; g.height = gh;
+  const gc = g.getContext("2d");
+  const im = gc.createImageData(gw, gh);
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+    const b = band((i / gw) * W, (j / gh) * H), l = b.body * (1 - 0.8 * b.lane), o = (j * gw + i) * 4;
+    im.data[o] = 5 + 17 * l + rnd(); im.data[o + 1] = 7 + 20 * l + rnd(); im.data[o + 2] = 14 + 30 * l + rnd(); im.data[o + 3] = 255;
   }
-  cold.c.putImageData(cold.img, 0, 0);
-  hot.c.putImageData(hot.img, 0, 0);
-  NEBULA = { cold: cold.cv, hot: hot.cv };
-  return NEBULA;
+  gc.putImageData(im, 0, 0);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  c.drawImage(g, 0, 0, W, H);
+
+  /* the stars themselves, most of them barely there */
+  const tries = Math.round((W * H) / 58);
+  for (let i = 0; i < tries; i++) {
+    const x = rnd() * W, y = rnd() * H, b = band(x, y);
+    if (rnd() > 0.05 + 0.75 * b.body * (1 - 0.92 * b.lane)) continue;
+    const m = Math.pow(rnd(), 7);                        // many faint, few bright
+    const t = rnd();
+    c.fillStyle = `rgba(${t < 0.2 ? "255,226,190" : t < 0.45 ? "196,214,255" : "232,236,246"},${0.09 + 0.6 * m})`;
+    const d = m > 0.5 ? dpr : m > 0.12 ? Math.max(1, dpr * 0.75) : 1;
+    c.fillRect(Math.round(x), Math.round(y), d, d);
+  }
+
+  /* a breath of grain, which is what keeps dark gradients from banding */
+  const t = document.createElement("canvas");
+  t.width = t.height = 192;
+  const tc = t.getContext("2d"), ti = tc.createImageData(192, 192);
+  for (let i = 0; i < ti.data.length; i += 4) { ti.data[i] = ti.data[i + 1] = ti.data[i + 2] = rnd() * 255; ti.data[i + 3] = 7; }
+  tc.putImageData(ti, 0, 0);
+  c.fillStyle = c.createPattern(t, "repeat");
+  c.fillRect(0, 0, W, H);
 }
 
 function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, battle = false }) {
   const ref = useRef(null);
+  const deep = useRef(null);
   const live = useRef({ heat: 0, slow: false, pulse: null });
   live.current.heat = clamp(intensity, 0, 1);
   live.current.slow = !!slow;
@@ -840,7 +841,7 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
     let raf = 0;
     let W = 0, H = 0, DPR = 1, R = 1;
     let stars = [], fights = [], waves = [];
-    let sky = NEBULA, skyBorn = -1e6, skyTimer = 0;
+    let skyTimer = 0;
     let warpAt = 0, warpSeen = Stage.warp, skip = 0;
     let spin = 0, last = 0, rate = 1;
     let heat = live.current.heat;
@@ -1060,7 +1061,7 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
         const core = 1 - clamp(r / (R * 1.3), 0, 1);
         stars.push({
           r, th,
-          size: rnd(0.5, 1.5) + (Math.random() < 0.05 ? 1.1 : 0),
+          size: rnd(0.5, 1.2) + (Math.random() < 0.05 ? 0.5 : 0),
           base: rnd(0.16, 0.55) + core * 0.35,
           tw: rnd(0, Math.PI * 2),
           tws: rnd(0.4, 1.4),
@@ -1071,15 +1072,14 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
       fights = [];
       waves = [];
 
-      if (!sky) {
-        /* A beat after first paint, so the page is never held up by it. */
-        clearTimeout(skyTimer);
-        skyTimer = setTimeout(() => {
-          sky = nebula();
-          skyBorn = animate ? performance.now() : -1e6;
-          if (!animate) draw(0, 16);
-        }, 60);
-      }
+      /* A beat after first paint, so the page is never held up by it. */
+      clearTimeout(skyTimer);
+      skyTimer = setTimeout(() => {
+        const far = deep.current;
+        if (!far || !far.style) return;
+        paintDeepSky(far);
+        far.style.opacity = 1;
+      }, 60);
     }
 
     /* ---------- fleet engagements ---------- */
@@ -1220,28 +1220,6 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
       const lap = warping ? we * we * (3 - 2 * we) : 0;
       const rush = warping ? Math.sin(Math.PI * we) : 0;
 
-      /* The clouds lie in the same tilted disc as the stars. The hot sky is
-         the same clouds burning, so the war comes up as a change of colour. */
-      ctx.globalCompositeOperation = "lighter";
-      if (sky) {
-        const fade = clamp((now - skyBorn) / 1800, 0, 1);
-        const breathe = 1 + 0.07 * Math.sin(now * 0.00035);
-        const half = R * NEBULA_REACH * (1 + 0.16 * rush);
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(1, 0.62);
-        ctx.rotate(spin * 1.1);
-        ctx.globalAlpha = fade * (1 - 0.72 * heatEased);
-        ctx.drawImage(sky.cold, -half, -half, half * 2, half * 2);
-        if (heatEased > 0.005) {
-          ctx.globalAlpha = clamp(fade * heatEased * breathe, 0, 1);
-          ctx.drawImage(sky.hot, -half, -half, half * 2, half * 2);
-        }
-        ctx.restore();
-        ctx.globalAlpha = 1;
-      }
-      ctx.globalCompositeOperation = "source-over";
-
       const gain = 1 + 0.3 * heatEased;
       const twAmp = 0.22 + 0.16 * heatEased;
       for (let i = 0; i < stars.length; i++) {
@@ -1267,7 +1245,7 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
         } else {
           col = `rgba(${Math.round(214 + 14 * heatEased)},${Math.round(226 - 14 * heatEased)},${Math.round(246 - 34 * heatEased)},${a})`;
         }
-        const sz = s.size + (s.ember ? heatEased * 0.7 : 0);
+        const sz = s.size + (s.ember ? heatEased * 0.4 : 0);
         if (rush > 0.04) {
           /* a streak behind it, longer the further out and the faster */
           const tail = Math.max(0, sr - rush * (26 + sr * 0.34));
@@ -1282,9 +1260,9 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
           continue;
         }
         ctx.fillStyle = col;
-        if (sz > 1.6) {
+        if (sz > 1.2) {
           ctx.beginPath();
-          ctx.arc(x, y, sz, 0, Math.PI * 2);
+          ctx.arc(x, y, sz * 0.62, 0, Math.PI * 2);
           ctx.fill();
         } else {
           ctx.fillRect(x, y, sz, sz);
@@ -1359,13 +1337,13 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
 
   return (
     <>
+      <canvas ref={deep} style={{ position: "fixed", inset: 0, width: "100%", height: "100%", zIndex: 0, display: "block", opacity: 0, transition: "opacity 1600ms ease" }} />
       <canvas ref={ref} style={{ position: "fixed", inset: 0, width: "100%", height: "100%", zIndex: 0, display: "block" }} />
       <div
         style={{
           position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none",
           background:
-            "radial-gradient(120% 80% at 50% 118%, rgba(201,162,75,0.10), transparent 55%)," +
-            "radial-gradient(100% 100% at 50% 45%, transparent 48%, rgba(2,3,7,0.62))",
+            "radial-gradient(110% 110% at 50% 42%, transparent 40%, rgba(2,3,7,0.6))",
         }}
       />
     </>
@@ -2126,8 +2104,6 @@ function GlobalStyle() {
 .ti4-splash-text { animation: ti4-splash-text 620ms var(--e-out) var(--d, 140ms) both; }
 @keyframes ti4-splash-text { from { opacity: 0; transform: translateX(46px); } to { opacity: 1; transform: none; } }
 
-@keyframes ti4-aura { from { opacity: .72; } to { opacity: 1; } }
-.ti4-aura { animation: ti4-aura 3.2s ease-in-out infinite alternate; }
 @keyframes ti4-breathe-soft {
   0%, 100% { box-shadow: 0 0 0 0 rgba(201,162,75,0.34); }
   50%      { box-shadow: 0 0 0 7px rgba(201,162,75,0); }
@@ -2299,7 +2275,7 @@ html[data-nav="fade"]::view-transition-new(screen) { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .ti4-breathe-soft { animation: none; box-shadow: 0 0 0 3px rgba(201,162,75,0.3); }
-  .ti4-breathe-energy, .ti4-aura, .ti4-ring-pulse, .ti4-ring-march, .ti4-float, .ti4-sway, .ti4-spin-slow, .ti4-kenburns, .ti4-marquee, .ti4-sheen::after { animation: none; }
+  .ti4-breathe-energy, .ti4-ring-pulse, .ti4-ring-march, .ti4-float, .ti4-sway, .ti4-spin-slow, .ti4-kenburns, .ti4-marquee, .ti4-sheen::after { animation: none; }
   .ti4-slide, .ti4-lane-fill { transition: none; }
   .ti4-roll-up, .ti4-roll-down, .ti4-splash-band, .ti4-splash-icon, .ti4-splash-text,
   .ti4-rise, .ti4-toast, .ti4-pop, .ti4-in, .ti4-in-scale, .ti4-in-left, .ti4-in-fade, .ti4-deal, .ti4-num-pop,
@@ -2663,18 +2639,16 @@ function Btn({ children, onClick, tone = "quiet", size = "md", disabled, full, s
   const fonts = { sm: 11.5, md: 12.5, lg: 14 };
   const solidBg = accent
     ? `linear-gradient(180deg, ${accent}, ${accent})`
-    : `linear-gradient(180deg, ${T.amberHi}, ${T.amber} 60%, ${T.amberLo})`;
+    : "linear-gradient(180deg, #e8d296, #d3b266)";
   const tones = {
-    solid: { bg: solidBg, fg: accent ? "#0b0d12" : "#1a1305", border: accent || T.amber, shadow: "0 12px 30px rgba(201,162,75,0.24), inset 0 1px 0 rgba(255,255,255,0.4)" },
+    solid: { bg: solidBg, fg: accent ? "#0b0d12" : "#1a1305", border: accent || "#d9bb74", shadow: "0 1px 2px rgba(0,0,0,0.5), 0 10px 24px -8px rgba(0,0,0,0.6)" },
     quiet: { bg: "rgba(0,0,0,0.32)", fg: T.ice, border: T.edge, shadow: "none" },
     /* The commonest action in the game, so it reads as a real button rather
        than a dark gap between the coloured strategy cards. */
-    steel: {
-      bg: "linear-gradient(180deg, #b9c2d2, #8e99ad 62%, #6f7a8e)",
-      fg: "#10141c",
-      border: "#c7cfdd",
-      shadow: "0 12px 30px rgba(150,170,205,0.20), inset 0 1px 0 rgba(255,255,255,0.45)",
-    },
+    steel: { bg: "linear-gradient(180deg, #1d2942, #172135)", fg: T.ice, border: "rgba(233,209,145,0.34)", shadow: "0 1px 2px rgba(0,0,0,0.5)" },
+    /* a strategy card's button: the same dark metal, its colour only in the
+       number, the mark and the edge */
+    card: { bg: accent ? `linear-gradient(180deg, ${mix(accent, "#131c2f", 0.8)}, ${mix(accent, "#0f1727", 0.86)})` : "none", fg: T.ice, border: accent ? hexA(accent, 0.6) : T.edge, shadow: "0 1px 2px rgba(0,0,0,0.5)" },
     ghost: { bg: "transparent", fg: T.dim, border: "rgba(201,162,75,0.10)", shadow: "none" },
     danger: { bg: "rgba(217,122,106,0.08)", fg: T.danger, border: "rgba(217,122,106,0.42)", shadow: "none" },
   };
@@ -2895,7 +2869,7 @@ function Race({ state, compact }) {
                 />
               ))}
               <div className="ti4-slide" style={{ position: "absolute", inset: 0, transform: `translateX(${at * 100}%)` }}>
-                <div style={{ position: "absolute", left: -tok / 2, top: 0, filter: top ? `drop-shadow(0 0 9px ${hexA(c, 0.9)})` : "drop-shadow(0 2px 4px rgba(0,0,0,0.8))" }}>
+                <div style={{ position: "absolute", left: -tok / 2, top: 0, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.8))" }}>
                   <Crest factionId={p.factionId} color={c} size={tok} />
                 </div>
               </div>
@@ -2957,11 +2931,11 @@ function MenuCard({ glyph, title, desc, onClick, tone, badge, delay = 0, art }) 
         <div
           aria-hidden="true"
           style={{
-            position: "absolute", top: 0, bottom: 0, right: 0, width: "46%", zIndex: -1, pointerEvents: "none",
-            WebkitMaskImage: "linear-gradient(90deg, transparent, #000 88%)", maskImage: "linear-gradient(90deg, transparent, #000 88%)",
+            position: "absolute", top: 0, bottom: 0, right: 0, width: "42%", zIndex: -1, pointerEvents: "none",
+            WebkitMaskImage: "linear-gradient(90deg, transparent 4%, #000 90%)", maskImage: "linear-gradient(90deg, transparent 4%, #000 90%)",
           }}
         >
-          <FactionArt id={art} className="ti4-kenburns" style={{ position: "absolute", inset: 0, opacity: 0.62, backgroundPosition: "center 22%" }} />
+          <FactionArt id={art} className="ti4-kenburns" style={{ position: "absolute", inset: 0, opacity: 0.74 }} aspect={2.5} />
         </div>
       )}
       <div
@@ -3031,7 +3005,6 @@ function Home({ onNewGame, onDraft, onArchive, onResume, resumable, archiveCount
       <div style={{ width: "100%", maxWidth: 700, margin: "0 auto" }}>
         <Masthead eyebrow="Twilight Imperium IV" title="EXTRACOMPUTER" sub="Draft · Track · Archive" size={56}>
           {/* Mecatol itself stands in for the O */}
-          {MARK && <span role="img" aria-label="EXTRACOMPUTER" style={{ whiteSpace: "nowrap" }}>EXTRAC<img src={MARK} alt="" draggable={false} className="ti4-o" style={{ display: "inline-block", width: "1.1em", height: "1.1em", margin: "0 -0.05em 0 -0.09em", verticalAlign: "-0.205em" }} />MPUTER</span>}
         </Masthead>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 13, marginTop: 38 }}>
@@ -4315,7 +4288,7 @@ function Draft({ onExit, onUseFactions }) {
                 <Btn tone="solid" size="lg" onClick={advance} style={{ minWidth: 240, borderRadius: 40 }}>Continue</Btn>
               </>
             ) : landed ? null : turning ? (
-              <div className="ti4-in-fade" style={{ height: 52, display: "flex", alignItems: "center", fontFamily: BODY, fontSize: 12, letterSpacing: "0.32em", textTransform: "uppercase", color: T.energy, textShadow: `0 0 18px ${hexA(T.energy, 0.6)}` }}>
+              <div className="ti4-in-fade" style={{ height: 52, display: "flex", alignItems: "center", fontFamily: BODY, fontSize: 12, letterSpacing: "0.32em", textTransform: "uppercase", color: T.amberHi }}>
                 The dial is turning
               </div>
             ) : (
@@ -4323,10 +4296,9 @@ function Draft({ onExit, onUseFactions }) {
                 key={`spin-${engine.ti}`}
                 tone="solid"
                 size="lg"
-                accent={T.energy}
                 onClick={doSpin}
-                className="ti4-breathe-energy ti4-in-scale"
-                style={{ minWidth: 260, borderRadius: 40, color: "#04141a" }}
+                className="ti4-in-scale"
+                style={{ minWidth: 260 }}
               >
                 Spin for {firstName(player.name)}
               </Btn>
@@ -4345,7 +4317,7 @@ function Draft({ onExit, onUseFactions }) {
                   lift={i === pi}
                   style={{
                     borderColor: i === pi ? T.amber : T.edge,
-                    boxShadow: i === pi ? `0 0 0 1px ${hexA(T.amber, 0.4)}, 0 18px 44px rgba(0,0,0,0.45), 0 0 34px -10px ${hexA(T.amber, 0.6)}` : undefined,
+                    boxShadow: i === pi ? `0 0 0 1px ${hexA(T.amber, 0.4)}, 0 18px 44px rgba(0,0,0,0.45)` : undefined,
                     transition: "border-color 300ms, box-shadow 400ms",
                   }}
                 >
@@ -4646,7 +4618,7 @@ function Setup({ onStart, onExit, prefill }) {
                       WebkitMaskComposite: "source-in", maskComposite: "intersect",
                     }}
                   >
-                    <FactionArt id={f.id} style={{ position: "absolute", inset: 0, opacity: 0.42, backgroundPosition: "center 18%" }} />
+                    <FactionArt id={f.id} style={{ position: "absolute", inset: 0, opacity: 0.42 }} aspect={1} />
                   </div>
                 )}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
@@ -5103,19 +5075,19 @@ function StrategyPhase({ state, dispatch }) {
                 textAlign: "left", padding: tall ? "17px 18px 16px" : "13px 14px 12px", borderRadius: 13, minHeight: cardH, minWidth: 0,
                 background: owner
                   ? `linear-gradient(160deg, ${hexA(s.hex, 0.16)}, ${T.hull} 55%)`
-                  : `radial-gradient(120% 130% at 88% 100%, ${hexA(s.hex, 0.36)}, ${hexA(s.hex, 0.07)} 58%), linear-gradient(180deg, ${T.hullUp}, ${T.hull})`,
-                border: `1px solid ${selected ? T.amberHi : owner ? T.edgeUp : hexA(s.hex, 0.42)}`,
+                  : `linear-gradient(135deg, ${hexA(s.hex, 0.08)}, ${hexA(s.hex, 0)} 60%), linear-gradient(180deg, rgba(17,26,45,0.9), rgba(10,16,30,0.9))`,
+                border: `1px solid ${selected ? T.amberHi : owner ? T.edgeUp : "rgba(190,205,235,0.13)"}`,
                 opacity: owner && !done ? 0.8 : 1,
                 display: "flex", flexDirection: "column", justifyContent: "space-between",
                 boxShadow: selected
-                  ? `0 0 0 1px ${T.amberHi}, 0 0 30px -6px ${hexA(T.amberHi, 0.7)}`
-                  : `0 14px 34px rgba(0,0,0,0.38), inset 0 1px 0 ${hexA(s.hex, 0.5)}`,
+                  ? `0 0 0 1px ${T.amberHi}`
+                  : "0 1px 2px rgba(0,0,0,0.4), 0 16px 34px -14px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.05)",
               }}
             >
               {!owner && (
                 <StrategyMark
-                  n={s.n} size={Math.round(cardH * 0.72)} color={s.hex} width={2}
-                  style={{ position: "absolute", right: tall ? 16 : 8, bottom: tall ? 14 : 8, opacity: 0.55, zIndex: -1, filter: `drop-shadow(0 0 12px ${hexA(s.hex, 0.55)})` }}
+                  n={s.n} size={Math.round(cardH * 0.56)} color={s.hex} width={1.5}
+                  style={{ position: "absolute", right: tall ? 16 : 8, bottom: tall ? 14 : 8, opacity: 0.72, zIndex: -1 }}
                 />
               )}
               {/* the owner's character, looking out from behind the card */}
@@ -5129,11 +5101,11 @@ function StrategyPhase({ state, dispatch }) {
                     WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 74%)", maskImage: "linear-gradient(90deg, transparent 0%, #000 74%)",
                   }}
                 >
-                  <FactionArt id={owner.factionId} style={{ position: "absolute", inset: 0, opacity: 0.72, backgroundPosition: "center 16%" }} />
+                  <FactionArt id={owner.factionId} style={{ position: "absolute", inset: 0, opacity: 0.8 }} aspect={0.9} />
                 </div>
               )}
               <div style={{ display: "flex", alignItems: "baseline", gap: narrow ? 8 : 11, minWidth: 0 }}>
-                <span style={{ fontFamily: MONO, fontSize: tall && vw >= 900 ? 34 : 25, fontWeight: 600, color: s.hex, lineHeight: 1, textShadow: `0 0 18px ${hexA(s.hex, 0.5)}` }}>{s.n}</span>
+                <span style={{ fontFamily: MONO, fontSize: tall && vw >= 900 ? 34 : 25, fontWeight: 600, color: s.hex, lineHeight: 1 }}>{s.n}</span>
                 <span style={{ fontFamily: DISPLAY, fontSize: nameSize, fontWeight: 600, letterSpacing: "0.02em", color: T.ice, textShadow: "0 1px 8px rgba(4,6,13,0.95)" }}>{s.name}</span>
               </div>
               <div style={{ marginTop: 12, position: "relative" }}>
@@ -5282,75 +5254,71 @@ function fitName(text, maxW, maxPx, minPx = 18) {
   return Math.floor(clamp((maxW / (at100 * 1.03)) * 100, minPx, maxPx));
 }
 
-/* Whose turn it is. The portrait is shown whole and the rest of the card is
-   the player's own plastic, so the colour alone answers from across a room. */
+/* Whose turn it is. Built like the cards on the front page: dark glass, a
+   hairline edge, and the character stepping out of the dark. The painting is
+   the only bright thing on the screen, which is what carries across a room;
+   the player's plastic is a tint in the shadow and the rim of the crest. */
 function TurnCard({ player, w, h, turnMs, slow, options }) {
   const c = colorOf(player.colorId).hex;
   const k = h / 340;
   const banner = h < 150;
-  const art = Math.round(h * CARD_ART);
-  const pad = Math.round(clamp(26 * k, 12, 34));
-  const room = w - art - pad * 2;
-  const crest = Math.round(banner ? 34 : clamp(78 * k, 44, 98));
+  const art = Math.round(h * (banner ? 0.86 : 1.06));
+  const pad = Math.round(clamp(34 * k, 14, 42));
+  const room = w - art * 0.92 - pad;
+  const crest = Math.round(banner ? 34 : clamp(74 * k, 44, 92));
   const timers = options.turnTimers;
-  const name = fitName(player.name, room, banner ? 30 : (timers ? 84 : 104) * k);
-  const edge = slow ? T.danger : c;
+  const name = fitName(player.name, room, banner ? 28 : (timers ? 78 : 92) * k);
+  /* how much of the slow-turn allowance is gone; the first sliver is only a speck */
+  const gone = timers && options.apAlertSeconds > 0 ? turnMs / (options.apAlertSeconds * 1000) : 0;
+  const mask = "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.4) 22%, #000 46%)";
+  const house = factionOf(player.factionId)?.name;
   return (
     <div
       data-turn-card={player.id}
       style={{
-        position: "relative", isolation: "isolate", overflow: "hidden", width: w, height: h, borderRadius: banner ? 14 : 20,
-        background: `radial-gradient(130% 150% at 100% 0%, ${mix(c, T.hullSolid, 0.4)} 0%, ${mix(c, T.hullSolid, 0.6)} 48%, ${mix(c, T.hullSolid, 0.78)} 100%)`,
-        border: `${banner ? 2 : 3}px solid ${edge}`,
-        boxShadow: `0 0 0 1px rgba(4,6,13,0.7), 0 0 70px -6px ${hexA(edge, 0.75)}, 0 26px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.25)`,
-        transition: "border-color 600ms, box-shadow 600ms",
+        position: "relative", isolation: "isolate", overflow: "hidden", width: w, height: h, borderRadius: banner ? 13 : 18,
+        background: "linear-gradient(180deg, #111a2d 0%, #0a101e 100%)",
+        boxShadow: "0 2px 6px rgba(0,0,0,0.5), 0 34px 80px -12px rgba(0,0,0,0.85)",
       }}
     >
-      <div key={player.id} className="ti4-art-in" aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: art }}>
-        <FactionArt id={player.factionId} style={{ position: "absolute", inset: 0 }} />
-        <div style={{ position: "absolute", inset: 0, boxShadow: `inset -2px 0 0 ${hexA(c, 0.9)}` }} />
+      {/* the player's colour, deep in the shadow the character steps out of */}
+      <div key={`g${player.id}`} className="ti4-in-fade" aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: -2, background: `linear-gradient(90deg, ${hexA(c, 0.05)} 0%, ${hexA(c, 0.26)} 74%, ${hexA(c, 0.26)} 100%)` }} />
+      <div key={player.id} className="ti4-art-in" aria-hidden="true" style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: art, zIndex: -1, WebkitMaskImage: mask, maskImage: mask }}>
+        <FactionArt id={player.factionId} aspect={art / h} style={{ position: "absolute", inset: 0 }} />
       </div>
       <div
         key={`t${player.id}`}
         style={{
-          position: "absolute", left: art, right: 0, top: 0, bottom: 0, padding: `${Math.round(pad * 0.8)}px ${pad}px`,
-          display: "flex", flexDirection: "column", justifyContent: banner ? "center" : "space-between", gap: banner ? 4 : 0, minWidth: 0,
+          position: "absolute", left: 0, top: 0, bottom: 0, width: room + pad, paddingLeft: pad,
+          display: "flex", flexDirection: "column", justifyContent: "center", minWidth: 0,
         }}
       >
-        <div className="ti4-in" style={{ display: "flex", alignItems: "center", gap: Math.round(14 * Math.max(k, 0.6)), minWidth: 0 }}>
-          {!banner && (
-            <Crest
-              factionId={player.factionId} color={c} size={crest} state="active" style={{ flex: "none" }}
-              progress={timers && options.apAlertSeconds > 0 ? turnMs / (options.apAlertSeconds * 1000) : null}
-            />
-          )}
-          <div style={{ minWidth: 0 }}>
-            <div
-              style={{
-                display: "inline-block", padding: banner ? "2px 9px" : `${Math.round(5 * k)}px ${Math.round(14 * k)}px`, borderRadius: 99, whiteSpace: "nowrap",
-                background: slow ? T.danger : c, color: "#07090f",
-                fontFamily: BODY, fontSize: banner ? 10.5 : clamp(17 * k, 12, 21), fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase",
-              }}
-            >
-              {slow ? "Still thinking" : "Now playing"}
-            </div>
-            {!banner && factionOf(player.factionId)?.name !== player.name && (
-              <div style={{ fontFamily: BODY, fontSize: clamp(17 * k, 12, 21), fontWeight: 500, color: T.ice, opacity: 0.86, marginTop: Math.round(8 * k), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {factionOf(player.factionId)?.name}
-              </div>
-            )}
+        <div className="ti4-in" style={{ display: "flex", alignItems: "center", gap: Math.round(clamp(16 * k, 9, 20)), minWidth: 0 }}>
+          <Crest
+            factionId={player.factionId} color={c} size={crest} style={{ flex: "none", marginLeft: Math.round(-crest * 0.15) }}
+            progress={gone > 0.12 ? gone : null}
+          />
+          <div style={{ fontFamily: BODY, fontSize: banner ? 11 : clamp(15 * k, 12, 18), fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", whiteSpace: "nowrap", color: slow ? T.danger : T.amberHi }}>
+            {slow ? "Still thinking" : "Now playing"}
           </div>
         </div>
-        <div className="ti4-in" style={{ "--d": "80ms", fontFamily: DISPLAY, fontSize: name, fontWeight: 700, lineHeight: 1.08, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textShadow: "0 3px 18px rgba(4,6,13,0.75)" }}>
+        <div className="ti4-in" style={{ "--d": "80ms", marginTop: banner ? 5 : Math.round(16 * k), fontFamily: DISPLAY, fontSize: name, fontWeight: 600, letterSpacing: "0.01em", lineHeight: 1.1, color: T.ice, whiteSpace: "nowrap" }}>
           {player.name}
         </div>
+        {!banner && house !== player.name && (
+          <div className="ti4-in" style={{ "--d": "120ms", fontFamily: BODY, fontSize: clamp(17 * k, 12.5, 21), color: T.dim, marginTop: Math.round(4 * k), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {house}
+          </div>
+        )}
         {timers && (
-          <div style={{ display: "flex", alignItems: "baseline", gap: Math.round(clamp(18 * k, 9, 24)), whiteSpace: "nowrap" }}>
-            <span style={{ fontFamily: MONO, fontSize: banner ? 26 : Math.min(66 * k, room * 0.24), fontWeight: 600, lineHeight: 1, color: slow ? "#ffb3a6" : "#fff" }}>{fmtClock(turnMs)}</span>
-            <span style={{ fontFamily: MONO, fontSize: clamp(20 * k, 12, 25), color: T.ice, opacity: 0.72 }}>{fmtClock(player.totalMs + turnMs)} total</span>
+          <div style={{ display: "flex", alignItems: "baseline", gap: Math.round(clamp(16 * k, 9, 20)), whiteSpace: "nowrap", marginTop: banner ? 5 : Math.round(26 * k) }}>
+            <span style={{ fontFamily: MONO, fontSize: banner ? 21 : clamp(46 * k, 26, 58), fontWeight: 400, letterSpacing: "-0.02em", lineHeight: 1, color: slow ? T.danger : T.amberHi }}>{fmtClock(turnMs)}</span>
+            <span style={{ fontFamily: MONO, fontSize: clamp(16 * k, 11.5, 20), color: T.dim }}>{fmtClock(player.totalMs + turnMs)} total</span>
           </div>
         )}
       </div>
+      {/* the edge, over everything: brighter where light would catch it */}
+      <div aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: "inherit", pointerEvents: "none", boxShadow: slow ? `inset 0 0 0 1.5px ${T.danger}` : "inset 0 0 0 1px rgba(233,209,145,0.26), inset 0 1px 0 rgba(255,244,214,0.22)", transition: "box-shadow 600ms" }} />
     </div>
   );
 }
@@ -5430,16 +5398,6 @@ function ActionPhase({ state, dispatch, clock }) {
           visibility: card.mode === "banner" ? "hidden" : "visible",
         }}
       >
-        {/* The room takes the colour of whoever is playing. One layer each,
-            so a hand-over is a cross-fade and nothing repaints. */}
-        {state.players.map((p) => (
-          <div
-            key={`aura${p.id}`} aria-hidden="true"
-            style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: livePlayer && !allPassed && p.id === livePlayer.id ? 1 : 0, transition: "opacity 900ms ease" }}
-          >
-            <div className="ti4-aura" style={{ position: "absolute", inset: 0, background: `radial-gradient(ellipse 62% 74% at 50% 62%, ${hexA(colorOf(p.colorId).hex, 0.5)} 0%, ${hexA(colorOf(p.colorId).hex, 0.2)} 46%, ${hexA(colorOf(p.colorId).hex, 0)} 100%)` }} />
-          </div>
-        ))}
         {/* Seats orbit the inner box. Its insets reserve exactly one half
             seat-chip on every side, so nothing can spill into the top bar. */}
         <div style={{ position: "absolute", top: SEAT_PAD_TOP, right: SEAT_PAD_X, bottom: SEAT_PAD_BOTTOM, left: SEAT_PAD_X }}>
@@ -5705,15 +5663,15 @@ function ActionPhase({ state, dispatch, clock }) {
                 <Btn
                   key={c.n}
                   data-play={c.n}
-                  tone="solid"
+                  tone="card"
                   accent={s.hex}
                   size="lg"
                   disabled={c.used}
                   onClick={once(() => playCard(c.n))}
                   style={{ minHeight: narrow ? 56 : 64, minWidth: 0, flex: narrow ? "1 1 40%" : "0 1 auto", padding: vw < 900 ? "0 14px" : "0 24px", fontSize: vw < 900 ? 13 : 15, letterSpacing: vw < 900 ? "0.08em" : "0.13em", opacity: c.used ? 0.3 : 1 }}
                 >
-                  <span style={{ fontFamily: MONO, fontSize: vw < 900 ? 18 : 21 }}>{c.n}</span>
-                  <StrategyMark n={c.n} size={vw < 900 ? 20 : 25} width={4} />
+                  <span style={{ fontFamily: MONO, fontSize: vw < 900 ? 19 : 23, color: s.hex }}>{c.n}</span>
+                  <StrategyMark n={c.n} size={vw < 900 ? 20 : 25} width={3.2} color={s.hex} />
                   {c.used ? `${s.name} played` : s.name}
                 </Btn>
               );
@@ -6041,7 +5999,7 @@ function VpChart({ state }) {
               <path
                 d={series.map((s, i) => `${i ? "L" : "M"}${xs(i)},${ys(s.vps[p.id] ?? 0)}`).join(" ")}
                 pathLength="1" strokeDasharray="1" className="ti4-draw"
-                style={{ "--d": `${300 + pi * 140}ms`, filter: `drop-shadow(0 0 4px ${hexA(colorOf(p.colorId).hex, 0.6)})` }}
+                style={{ "--d": `${300 + pi * 140}ms` }}
                 fill="none" stroke={colorOf(p.colorId).hex} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" opacity="0.9"
               />
               {series.map((s, i) => (
@@ -6469,10 +6427,10 @@ function CardSplash({ n, who }) {
         }}
       />
       <div style={{ position: "relative", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: narrow ? 18 : 30, padding: "0 20px" }}>
-        <StrategyMark n={n} size={narrow ? 66 : 104} color={s.hex} width={2.4} className="ti4-splash-icon" style={{ filter: `drop-shadow(0 0 18px ${hexA(s.hex, 0.8)})` }} />
+        <StrategyMark n={n} size={narrow ? 66 : 104} color={s.hex} width={2.4} className="ti4-splash-icon"/>
         <div style={{ minWidth: 0 }}>
           <div className="ti4-splash-text" style={{ "--d": "120ms" }}><Eyebrow style={{ color: T.ice }}>{who} plays</Eyebrow></div>
-          <div className="ti4-splash-text" style={{ "--d": "180ms", fontFamily: DISPLAY, fontWeight: 700, fontSize: narrow ? 27 : 46, letterSpacing: "0.05em", color: "#fff", lineHeight: 1.2, textShadow: `0 0 34px ${s.hex}` }}>{s.name}</div>
+          <div className="ti4-splash-text" style={{ "--d": "180ms", fontFamily: DISPLAY, fontWeight: 700, fontSize: narrow ? 27 : 46, letterSpacing: "0.05em", color: "#fff", lineHeight: 1.2}}>{s.name}</div>
           <div className="ti4-splash-text" style={{ "--d": "260ms", fontFamily: BODY, fontSize: narrow ? 12 : 14, color: T.ice, opacity: 0.85, marginTop: 4 }}>Everyone else: use the secondary?</div>
         </div>
       </div>
