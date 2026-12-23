@@ -36,7 +36,7 @@ node tools/test.js            # all scenarios (~159 assertions)
 node tools/test.js ring dial  # just those
 node tools/shots.js           # screenshots to /tmp/ti4-shots
                               #   --portrait --phone --draft --game --out DIR
-node tools/audit.js           # 44px targets and overflow, phone and both iPads
+node tools/audit.js           # 44px targets, overflow, no scrolling on iPads
 node tools/icon.js            # re-render the icon (only when changing it)
 ```
 
@@ -144,6 +144,11 @@ Don't undo these without reading the reasoning.
 - **The phone is a layout, not a squeeze.** Under `NARROW` (640px) grids
   collapse, the top bar takes two rows, and under 520px the ring gives way to
   a banner and a turn-order list. `tools/audit.js` holds 393px.
+- **On an iPad no phase scrolls**, with 8 players and the safe areas taken out.
+  `useBox` measures the room the phase really has (never `innerHeight`: the top
+  bar, safe areas, pause bar and victory banner all come out of it) and row
+  heights are derived from it, down to 44px. `tools/audit.js` fails if a phase
+  overruns. Setup may scroll at 5+ seats, so its Begin button is pinned.
 - **Each stage of the draft keys its scroll container.** Unkeyed, React reuses
   the node and the dial opens scrolled out of view on a small screen.
 - **The icon is full bleed**: iOS rounds the corners itself. The build stamps
@@ -167,6 +172,11 @@ The brief was premium and smooth. The rules that keep it that way:
   can snapshot both sides. Only the `screen` layer is named: naming the
   galaxy would paint it *above* the root and hide the UI. Elsewhere, and in
   the test harness, `transition` is a plain call.
+- **Between phases the top bar must not stir** (`transition(…, "phase")`). It used
+  to be inside the picture that scaled and blurred, and the phase's own
+  entrance ran on top of that, which read as the menu jumping. Now only
+  `.ti4-phase` is named: one fades out, the next rises in, nothing else moves.
+  No blur in any transition, and no second entrance on a phase's panels.
 - **Async navigation awaits first, then transitions.** Archiving an old game
   is async; the transition only wraps the synchronous swap.
 - **The phase curtain never takes a tap** and goes quiet on undo/redo (a

@@ -140,7 +140,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await tap("End status phase", 700);
     await shot("15g-mecatol");
     await tap("Yes, it has been taken", 2800);
-    for (let k = 0; k < 2; k++) await pg.getByRole("button", { name: "+5" }).nth(k).click();
+    for (let k = 0; k < 2; k++) await pg.getByRole("button", { name: "five more influence" }).nth(k).click();
     await shot("15h-agenda", 700);
     await tap("Start round 2", 2800);
     await shot("15i-round2");

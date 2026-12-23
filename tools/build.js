@@ -23,7 +23,7 @@ const CHECK = process.argv.includes("--check");
 let src = fs.readFileSync(SRC, "utf8");
 src = src.replace(
   /^import React,\s*\{[^}]*\}\s*from\s*"react";\s*$/m,
-  "const { useState, useEffect, useRef, useCallback, useMemo } = React;"
+  "const { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } = React;"
 );
 src = src.replace(/^export default function Extracomputer\(/m, "function Extracomputer(");
 if (/^\s*import |^export /m.test(src)) throw new Error("module syntax survived the rewrite");

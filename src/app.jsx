@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 
 /* ============================================================
    EXTRACOMPUTER — Twilight Imperium IV table console
@@ -375,6 +375,29 @@ function useViewport() {
     return () => window.removeEventListener("resize", on);
   }, []);
   return v;
+}
+
+/* The room a screen really has, measured before the first paint so nothing is
+   drawn at a guess and then moved. The window's own height will not do: the
+   top bar, the safe areas and a victory banner all come out of it. */
+function useBox() {
+  const ref = useRef(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => {
+      const b = el.getBoundingClientRect();
+      const w = el.offsetWidth || b.width, h = el.offsetHeight || b.height;
+      setBox((o) => (o.w === w && o.h === h ? o : { w, h }));
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, box];
 }
 
 /* Signals to the sky and the motion layer. None of it is game state, so it
@@ -2176,8 +2199,8 @@ function GlobalStyle() {
 @keyframes ti4-curtain { 0% { opacity: 0; } 12% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
 .ti4-curtain-line { animation: ti4-curtain-line 1100ms var(--e-out) 80ms both; }
 @keyframes ti4-curtain-line { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
-.ti4-curtain-title { animation: ti4-curtain-title 1500ms var(--e-out) 120ms both; }
-@keyframes ti4-curtain-title { from { opacity: 0; letter-spacing: .5em; filter: blur(8px); } to { opacity: 1; letter-spacing: .12em; filter: blur(0); } }
+.ti4-curtain-title { letter-spacing: .12em; animation: ti4-curtain-title 1100ms var(--e-out) 120ms both; }
+@keyframes ti4-curtain-title { from { opacity: 0; transform: scale(1.12); } to { opacity: 1; transform: none; } }
 
 /* ---------- the draft reveal ---------- */
 .ti4-reveal-veil { animation: ti4-fade 460ms ease-out 180ms both; }
@@ -2263,12 +2286,21 @@ html[data-nav="forward"]::view-transition-old(screen) { animation: ti4-vt-out-fw
 html[data-nav="forward"]::view-transition-new(screen) { animation: ti4-vt-in-fwd 560ms var(--e-out) 70ms both; }
 html[data-nav="back"]::view-transition-old(screen) { animation: ti4-vt-out-back 300ms cubic-bezier(.4,0,1,1) both; }
 html[data-nav="back"]::view-transition-new(screen) { animation: ti4-vt-in-back 560ms var(--e-out) 70ms both; }
+/* Between phases the top bar must not stir: it is taken out of the picture and
+   only the phase beneath it changes, one out, the other in. */
+html[data-nav="phase"] .ti4-phase { view-transition-name: phase; }
+html[data-nav="phase"]::view-transition-group(screen), html[data-nav="phase"]::view-transition-group(phase) { animation: none; }
+html[data-nav="phase"]::view-transition-old(screen) { display: none; }
+html[data-nav="phase"]::view-transition-new(screen) { animation: none; }
+html[data-nav="phase"]::view-transition-old(phase) { animation: ti4-vt-fade-out 240ms ease-in both; }
+html[data-nav="phase"]::view-transition-new(phase) { animation: ti4-vt-in-phase 620ms var(--e-out) 200ms both; }
+@keyframes ti4-vt-in-phase { from { opacity: 0; transform: translateY(12px); } }
 html[data-nav="fade"]::view-transition-old(screen) { animation: ti4-vt-fade-out 200ms ease-in both; }
 html[data-nav="fade"]::view-transition-new(screen) { animation: none; }
-@keyframes ti4-vt-out-fwd { to { opacity: 0; transform: scale(.93); filter: blur(5px); } }
-@keyframes ti4-vt-in-fwd { from { opacity: 0; transform: scale(1.06); filter: blur(6px); } }
-@keyframes ti4-vt-out-back { to { opacity: 0; transform: scale(1.06); filter: blur(5px); } }
-@keyframes ti4-vt-in-back { from { opacity: 0; transform: scale(.94); filter: blur(6px); } }
+@keyframes ti4-vt-out-fwd { to { opacity: 0; transform: scale(.95); } }
+@keyframes ti4-vt-in-fwd { from { opacity: 0; transform: scale(1.04); } }
+@keyframes ti4-vt-out-back { to { opacity: 0; transform: scale(1.04); } }
+@keyframes ti4-vt-in-back { from { opacity: 0; transform: scale(.95); } }
 @keyframes ti4-vt-fade-out { to { opacity: 0; } }
 /* Without View Transitions a new screen still rises in. */
 .ti4-screen-in { animation: ti4-in 560ms var(--e-out) both; }
@@ -2789,12 +2821,12 @@ function Stepper({ value, onChange, min = 0, max = 99, big }) {
 
 /* Checklist row. Deliberately chunky: these get tapped with a
    thumb from across a table, often by someone holding dice. */
-function CheckRow({ index, label, checked, onToggle }) {
+function CheckRow({ index, label, checked, onToggle, h }) {
   return (
     <button
       onClick={onToggle}
       style={{
-        display: "flex", alignItems: "center", gap: 15, padding: "15px 12px", borderRadius: 9,
+        display: "flex", alignItems: "center", gap: 15, padding: h ? "3px 12px" : "15px 12px", minHeight: h, borderRadius: 9,
         textAlign: "left", width: "100%",
         background: checked ? "rgba(201,162,75,0.08)" : "transparent",
         borderBottom: `1px solid ${T.edge}`,
@@ -2843,40 +2875,55 @@ function PlayerMark({ player, size = 34, showName, dim, style }) {
 /* The race to the throne: a lane per player, their icon sliding along it as
    points land. The token rides a full-width carrier, so the distance is a
    percentage and nothing but a transform moves. */
-function Race({ state, compact }) {
-  const limit = state.options.vpLimit;
-  const lead = Math.max(...state.players.map((p) => p.vp));
-  const tok = compact ? 26 : 32;
+function Lane({ player: p, limit, tok, lead }) {
+  const c = colorOf(p.colorId).hex;
+  const at = clamp(p.vp / limit, 0, 1);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 7 : 11 }} aria-hidden="true">
-      {state.players.map((p) => {
-        const c = colorOf(p.colorId).hex;
-        const at = clamp(p.vp / limit, 0, 1);
-        const top = p.vp === lead && p.vp > 0;
-        return (
-          <div key={p.id} style={{ position: "relative", height: tok, padding: `0 ${tok / 2}px` }}>
-            <div style={{ position: "relative", height: "100%" }}>
-              <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: 6, marginTop: -3, borderRadius: 99, background: "rgba(0,0,0,0.45)", boxShadow: `inset 0 0 0 1px ${T.edge}`, overflow: "hidden" }}>
-                <div className="ti4-lane-fill" style={{ width: "100%", height: "100%", transform: `scaleX(${at})`, background: `linear-gradient(90deg, ${hexA(c, 0.12)}, ${c})` }} />
-              </div>
-              {Array.from({ length: limit + 1 }).map((_, i) => (
-                <span
-                  key={i}
-                  style={{
-                    position: "absolute", left: `${(i / limit) * 100}%`, top: "50%", width: 2, height: i === limit ? 16 : 6, marginLeft: -1, marginTop: i === limit ? -8 : -3,
-                    background: i === limit ? T.amber : i <= p.vp ? "rgba(4,6,13,0.55)" : "rgba(201,162,75,0.30)",
-                  }}
-                />
-              ))}
-              <div className="ti4-slide" style={{ position: "absolute", inset: 0, transform: `translateX(${at * 100}%)` }}>
-                <div style={{ position: "absolute", left: -tok / 2, top: 0, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.8))" }}>
-                  <Crest factionId={p.factionId} color={c} size={tok} />
-                </div>
-              </div>
-            </div>
+    <div style={{ position: "relative", height: tok, padding: `0 ${tok / 2}px`, zIndex: p.vp === lead && p.vp > 0 ? 1 : 0 }} aria-hidden="true">
+      <div style={{ position: "relative", height: "100%" }}>
+        <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: 6, marginTop: -3, borderRadius: 99, background: "rgba(0,0,0,0.45)", boxShadow: `inset 0 0 0 1px ${T.edge}`, overflow: "hidden" }}>
+          <div className="ti4-lane-fill" style={{ width: "100%", height: "100%", transform: `scaleX(${at})`, background: `linear-gradient(90deg, ${hexA(c, 0.12)}, ${c})` }} />
+        </div>
+        {Array.from({ length: limit + 1 }).map((_, i) => (
+          <span
+            key={i}
+            style={{
+              position: "absolute", left: `${(i / limit) * 100}%`, top: "50%", width: 2, height: i === limit ? 16 : 6, marginLeft: -1, marginTop: i === limit ? -8 : -3,
+              background: i === limit ? T.amber : i <= p.vp ? "rgba(4,6,13,0.55)" : "rgba(201,162,75,0.30)",
+            }}
+          />
+        ))}
+        <div className="ti4-slide" style={{ position: "absolute", inset: 0, transform: `translateX(${at * 100}%)` }}>
+          <div style={{ position: "absolute", left: -tok / 2, top: 0, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.8))" }}>
+            <Crest factionId={p.factionId} color={c} size={tok} />
           </div>
-        );
-      })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Race({ state, compact }) {
+  const lead = Math.max(...state.players.map((p) => p.vp));
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 7 : 11 }}>
+      {state.players.map((p) => <Lane key={p.id} player={p} limit={state.options.vpLimit} tok={compact ? 26 : 32} lead={lead} />)}
+    </div>
+  );
+}
+
+/* The foot of a checklist phase: how far along, and the way on. One line,
+   because the height belongs to the lists. */
+function PhaseFoot({ done, total, note, narrow, children }) {
+  return (
+    <div style={{ marginTop: 14, flex: "none", display: "flex", flexDirection: narrow ? "column" : "row", alignItems: "center", justifyContent: "space-between", gap: narrow ? 12 : 20 }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: narrow ? "center" : "flex-start", gap: 9, minWidth: 0 }}>
+        <Progress done={done} total={total} />
+        <span style={{ fontFamily: BODY, fontSize: 12, color: done === total ? T.amberHi : T.faint, transition: "color 300ms", textAlign: narrow ? "center" : "left" }}>
+          {done} of {total} steps done{note ? `. ${note}` : ""}
+        </span>
+      </div>
+      {children}
     </div>
   );
 }
@@ -4512,6 +4559,7 @@ function Draft({ onExit, onUseFactions }) {
    GAME SETUP
    ============================================================ */
 function Setup({ onStart, onExit, prefill }) {
+  const { w: vw } = useViewport();
   const [count, setCount] = useState(prefill && prefill.length >= 3 ? Math.min(8, prefill.length) : 4);
   const [pok, setPok] = useState(true);
   const [vpLimit, setVpLimit] = useState(10);
@@ -4551,9 +4599,10 @@ function Setup({ onStart, onExit, prefill }) {
     });
 
   return (
-    <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "28px 20px 44px", position: "relative", zIndex: 2 }}>
-      <div style={{ maxWidth: 1080, margin: "0 auto" }}>
-        <div style={{ display: "flex", marginBottom: 20 }}>
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", position: "relative", zIndex: 2 }}>
+    <div className="ti4-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "18px 20px 20px" }}>
+      <div style={{ maxWidth: 1080, margin: "0 auto", position: "relative" }}>
+        <div style={vw < 900 ? { display: "flex", marginBottom: 14 } : { position: "absolute", left: 0, top: 0, zIndex: 1 }}>
           <Btn tone="ghost" size="sm" onClick={onExit}><Icon name="chevronLeft" size={12} width={7} />Menu</Btn>
         </div>
 
@@ -4564,7 +4613,7 @@ function Setup({ onStart, onExit, prefill }) {
           size={34}
         />
 
-        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", margin: "30px 0 18px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", margin: "20px 0 14px" }}>
           <Eyebrow>Players</Eyebrow>
           <div style={{ display: "flex", gap: 6 }}>
             {[3, 4, 5, 6, 7, 8].map((n) => (
@@ -4745,16 +4794,15 @@ function Setup({ onStart, onExit, prefill }) {
           </div>
         </div>
 
-        <div style={{ marginTop: 32, display: "flex", justifyContent: "center" }}>
-          <Btn tone="solid" size="lg" disabled={!ready} onClick={start} style={{ minWidth: 280, fontFamily: DISPLAY, fontSize: 16 }}>
-            Begin round 1
-          </Btn>
-        </div>
-        {!ready && (
-          <div style={{ textAlign: "center", marginTop: 12, fontFamily: BODY, fontSize: 12, color: T.faint }}>
-            Give every seat a faction and a colour to continue.
-          </div>
-        )}
+      </div>
+    </div>
+
+      {/* the way on stays in view however many seats there are */}
+      <div style={{ flex: "none", display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "8px 20px", padding: "12px 20px 14px", borderTop: `1px solid ${T.edge}`, background: "rgba(6,10,19,0.86)" }}>
+        {!ready && <span style={{ fontFamily: BODY, fontSize: 12.5, color: T.dim }}>Give every seat a faction and a colour to continue.</span>}
+        <Btn tone="solid" size="lg" disabled={!ready} onClick={start} style={{ minWidth: 280, fontFamily: DISPLAY, fontSize: 16 }}>
+          Begin round 1
+        </Btn>
       </div>
 
       <Modal open={pickerFor !== null} onClose={() => setPickerFor(null)} title={`Seat ${(pickerFor ?? 0) + 1} — choose faction`} width={900}>
@@ -5016,7 +5064,8 @@ function StrategyPhase({ state, dispatch }) {
   const narrow = vw < NARROW;
   /* The same height whether cards are being picked or resolved, so the board
      holds still when the last one goes. */
-  const cardH = narrow ? 104 : Math.round(clamp((vh - 420) / 2, 118, 206));
+  const [boxRef, box] = useBox();
+  const cardH = narrow ? 104 : Math.round(clamp(((box.h || vh - 114) - (state.players.length > 6 ? 420 : 402)) / 2, 104, 206));
   const tall = cardH >= 150;
   const nameSize = clamp((((Math.min(vw, 1400) - 36) / (narrow ? 2 : 4)) - 50) * 0.088, 13, tall ? 18.5 : 16);
   const pickerRef = useRef(null);
@@ -5038,7 +5087,7 @@ function StrategyPhase({ state, dispatch }) {
   };
 
   return (
-    <div className="ti4-scroll" style={{ flex: 1, overflowY: "auto", padding: "18px 18px 22px", display: "flex", flexDirection: "column" }}>
+    <div ref={boxRef} className="ti4-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 18px 18px", display: "flex", flexDirection: "column" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 16, minHeight: 56, marginBottom: 16 }}>
         {picker ? (
           <div key={picker.id} className="ti4-in-left" style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -5336,20 +5385,7 @@ function ActionPhase({ state, dispatch, clock }) {
   /* Four people reaching for one iPad means the odd double tap.
      Turn-advancing buttons ignore a second press inside 450ms. */
   const lastTap = useRef(0);
-  const ringRef = useRef(null);
-  const [ring, setRing] = useState({ w: 0, h: 0 });
-  useEffect(() => {
-    const el = ringRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    setRing({ w: r.width, h: r.height });
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver((entries) => {
-      for (const e of entries) setRing({ w: e.contentRect.width, h: e.contentRect.height });
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [ringRef, ring] = useBox();
   const card = centreCardLayout(ring.w || 1100, ring.h || 520, state.players.length);
   const once = (fn) => () => {
     const t = Date.now();
@@ -5744,7 +5780,6 @@ function ActionPhase({ state, dispatch, clock }) {
    ============================================================ */
 /* Segments that light up as a checklist fills, and glow once it is full. */
 function Progress({ done, total }) {
-  const full = done >= total;
   return (
     <div style={{ display: "flex", gap: 5 }} aria-hidden="true">
       {Array.from({ length: total }).map((_, i) => (
@@ -5753,9 +5788,8 @@ function Progress({ done, total }) {
           style={{
             width: 26, height: 5, borderRadius: 99,
             background: i < done ? `linear-gradient(90deg, ${T.amber}, ${T.amberHi})` : "rgba(201,162,75,0.14)",
-            boxShadow: i < done ? `0 0 ${full ? 14 : 8}px ${hexA(T.amberHi, full ? 0.75 : 0.4)}` : "none",
             transform: i < done ? "scaleY(1.25)" : "none",
-            transition: `background 300ms ${i * 20}ms, box-shadow 400ms, transform 420ms var(--e-spring)`,
+            transition: `background 300ms ${i * 20}ms, transform 420ms var(--e-spring)`,
           }}
         />
       ))}
@@ -5766,19 +5800,33 @@ function Progress({ done, total }) {
 function StatusPhase({ state, dispatch }) {
   const [askMecatol, setAskMecatol] = useState(false);
   const done = state.statusSteps.filter(Boolean).length;
+  const { w: vw } = useViewport();
+  const narrow = vw < NARROW;
+  const [boxRef, box] = useBox();
+  const H = box.h || 700;
+  const n = state.players.length;
+  const lead = Math.max(...state.players.map((p) => p.vp));
+  /* rows take the height there is, between a fingertip and comfortable */
+  const rowH = narrow ? 58 : Math.floor(clamp((H - 170) / STATUS_STEPS.length, 46, 61));
+  /* side by side there is room to run the race in the score rows themselves */
+  const inline = vw >= 1000;
+  const scoreH = inline ? Math.floor(clamp((H - 162) / n, 48, 74)) : 53;
 
-  const toAgenda = () => { setAskMecatol(false); dispatch({ type: "BEGIN_AGENDA_PHASE" }); };
+  /* The question is not closed first: it leaves with the phase it belongs to,
+     in one movement instead of two. */
+  const toAgenda = () => dispatch({ type: "BEGIN_AGENDA_PHASE" });
   const claimAndGo = () => { dispatch({ type: "SET_CUSTODIANS", value: true }); toAgenda(); };
-  const skipToRound = () => { setAskMecatol(false); dispatch({ type: "NEXT_ROUND" }); };
+  const skipToRound = () => dispatch({ type: "NEXT_ROUND" });
 
   return (
-    <div className="ti4-scroll" style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column" }}>
+    <div ref={boxRef} className="ti4-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "14px 18px", display: "flex", flexDirection: "column" }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(330px, 100%), 1fr))", gap: 14, alignItems: "start" }}>
-        <Panel pad={14} className="ti4-in" style={{ "--d": "120ms" }}>
-          <Eyebrow style={{ padding: "0 12px 8px" }}>Status phase, in order</Eyebrow>
+        <Panel pad={12}>
+          <Eyebrow style={{ padding: "2px 12px 6px" }}>Status phase, in order</Eyebrow>
           {STATUS_STEPS.map((step, i) => (
             <CheckRow
               key={i}
+              h={rowH}
               index={i + 1}
               label={step}
               checked={state.statusSteps[i]}
@@ -5787,35 +5835,31 @@ function StatusPhase({ state, dispatch }) {
           ))}
         </Panel>
 
-        <Panel pad={16} className="ti4-in" style={{ "--d": "200ms" }}>
-          <Eyebrow>Score objectives</Eyebrow>
-          <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 9 }}>
+        <Panel pad={inline ? 14 : 16}>
+          <Eyebrow>{inline ? `Score objectives, first to ${state.options.vpLimit}` : "Score objectives"}</Eyebrow>
+          <div style={{ marginTop: inline ? 6 : 14, display: "flex", flexDirection: "column" }}>
             {state.players.map((p) => (
-              <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <PlayerMark player={p} size={28} showName style={{ flex: 1, minWidth: 0 }} />
+              <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: scoreH }}>
+                {inline
+                  ? <div style={{ flex: "0 0 112px", minWidth: 0, fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
+                  : <PlayerMark player={p} size={28} showName style={{ flex: 1, minWidth: 0 }} />}
+                {inline && <div style={{ flex: 1, minWidth: 0 }}><Lane player={p} limit={state.options.vpLimit} tok={30} lead={lead} /></div>}
                 <Stepper value={p.vp} max={state.options.vpLimit} onChange={(v) => dispatch({ type: "ADJUST_VP", playerId: p.id, delta: v - p.vp })} />
               </div>
             ))}
           </div>
-          <Rule label={`The race to ${state.options.vpLimit}`} style={{ margin: "20px 0 14px" }} />
-          <Race state={state} compact={state.players.length > 5} />
+          {!inline && <Rule label={`The race to ${state.options.vpLimit}`} style={{ margin: "20px 0 14px" }} />}
+          {!inline && <Race state={state} compact={n > 5} />}
         </Panel>
       </div>
 
       <div style={{ flex: 1 }} />
 
-      <div style={{ marginTop: 18, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-        <Progress done={done} total={STATUS_STEPS.length} />
-        <span style={{ fontFamily: BODY, fontSize: 12, color: done === STATUS_STEPS.length ? T.amberHi : T.faint, transition: "color 300ms" }}>{done} of {STATUS_STEPS.length} steps done</span>
-        {state.custodiansTaken ? (
-          <>
-            <Btn tone="solid" size="lg" style={{ minWidth: 330, fontFamily: DISPLAY, fontSize: 15 }} onClick={toAgenda}>Go to agenda phase</Btn>
-            <span style={{ fontFamily: BODY, fontSize: 11.5, color: T.faint }}>Mecatol Rex is claimed, so the council sits every round.</span>
-          </>
-        ) : (
-          <Btn tone="solid" size="lg" style={{ minWidth: 330, fontFamily: DISPLAY, fontSize: 15 }} onClick={() => setAskMecatol(true)}>End status phase</Btn>
-        )}
-      </div>
+      <PhaseFoot done={done} total={STATUS_STEPS.length} narrow={narrow} note={state.custodiansTaken ? "Mecatol Rex is claimed, so the council sits every round" : null}>
+        {state.custodiansTaken
+          ? <Btn tone="solid" size="lg" style={{ minWidth: 300, fontFamily: DISPLAY, fontSize: 15 }} onClick={toAgenda}>Go to agenda phase</Btn>
+          : <Btn tone="solid" size="lg" style={{ minWidth: 300, fontFamily: DISPLAY, fontSize: 15 }} onClick={() => setAskMecatol(true)}>End status phase</Btn>}
+      </PhaseFoot>
 
       <Modal open={askMecatol} onClose={() => setAskMecatol(false)} title="Mecatol Rex" width={520}>
         <div style={{ fontFamily: DISPLAY, fontSize: 17, fontWeight: 600, color: T.ice, lineHeight: 1.5, marginBottom: 10 }}>
@@ -5841,6 +5885,12 @@ function AgendaPhase({ state, dispatch }) {
   const ag = state.agenda;
   const order = useMemo(() => voteOrder(state), [state.players, state.speakerId]);
   const doneCount = ag.steps.filter(Boolean).length;
+  const { w: vw } = useViewport();
+  const narrow = vw < NARROW;
+  const [boxRef, box] = useBox();
+  const H = box.h || 700;
+  const rowH = narrow ? 56 : Math.floor(clamp((H - 214) / AGENDA_STEP_COUNT, 44, 58));
+  const voteH = Math.floor(clamp((H - 188) / order.length - 6, 48, 82));
 
   /* flatten the sections so each row keeps a stable global index */
   let cursor = 0;
@@ -5852,14 +5902,13 @@ function AgendaPhase({ state, dispatch }) {
   const ordinal = (i) => ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"][i] || `${i + 1}th`;
 
   return (
-    <div className="ti4-scroll" style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column" }}>
+    <div ref={boxRef} className="ti4-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "14px 18px", display: "flex", flexDirection: "column" }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(330px, 100%), 1fr))", gap: 14, alignItems: "start" }}>
-        <Panel pad={14} className="ti4-in" style={{ "--d": "120ms" }}>
-          <Eyebrow style={{ padding: "0 12px 4px" }}>The council in session</Eyebrow>
+        <Panel pad={12}>
           {sections.map((sec, si) => (
             <div key={sec.title}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: si === 0 ? "12px 12px 8px" : "18px 12px 8px" }}>
-                <span style={{ fontFamily: DISPLAY, fontSize: 13, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: T.amber }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: si === 0 ? "2px 12px 4px" : "12px 12px 4px" }}>
+                <span style={{ fontFamily: DISPLAY, fontSize: 13, lineHeight: 1.25, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: T.amber }}>
                   {sec.title}
                 </span>
                 <div style={{ flex: 1, height: 1, background: T.edge }} />
@@ -5867,6 +5916,7 @@ function AgendaPhase({ state, dispatch }) {
               {sec.rows.map((row) => (
                 <CheckRow
                   key={row.index}
+                  h={rowH}
                   label={row.label}
                   checked={ag.steps[row.index]}
                   onToggle={() => dispatch({ type: "TOGGLE_AGENDA_STEP", index: row.index })}
@@ -5876,80 +5926,64 @@ function AgendaPhase({ state, dispatch }) {
           ))}
         </Panel>
 
-        <Panel pad={16} className="ti4-in" style={{ "--d": "200ms" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
-            <Eyebrow>Unspent influence</Eyebrow>
-            <div style={{ flex: 1 }} />
+        <Panel pad={14}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Eyebrow>Unspent influence</Eyebrow>
+              <div style={{ fontFamily: BODY, fontSize: 12, color: T.faint, marginTop: 5 }}>In voting order. Count down as votes are cast.</div>
+            </div>
             <Btn tone="ghost" size="sm" onClick={() => dispatch({ type: "RESET_INFLUENCE" })}>Clear all</Btn>
           </div>
-          <div style={{ fontFamily: BODY, fontSize: 12, color: T.faint, marginBottom: 14, lineHeight: 1.5 }}>
-            Set what each player has available, then count down as votes are cast. Listed in voting order.
-          </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(215px, 1fr))", gap: 10 }}>
+          {/* one line a player, so the voting order reads straight down */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {order.map((p, i) => {
               const v = ag.influence[p.id] || 0;
               const isSpeaker = state.speakerId === p.id;
               const zeal = p.factionId === "argent" && i === 0;
               const bump = (d) => dispatch({ type: "ADJUST_INFLUENCE", playerId: p.id, delta: d });
+              const key = (d, label) => (
+                <button
+                  onClick={() => bump(d)}
+                  disabled={d < 0 && v <= 0}
+                  aria-label={label}
+                  style={{
+                    width: 44, height: 44, flex: "none", borderRadius: 9, border: `1px solid ${Math.abs(d) === 1 ? T.edge : "transparent"}`,
+                    background: Math.abs(d) === 1 ? "rgba(0,0,0,0.4)" : "transparent", color: Math.abs(d) === 1 ? T.amber : T.dim,
+                    fontFamily: MONO, fontSize: Math.abs(d) === 1 ? 21 : 14, opacity: d < 0 && v <= 0 ? 0.26 : 1,
+                  }}
+                >
+                  {d < 0 ? "\u2212" : "+"}{Math.abs(d) === 1 ? "" : Math.abs(d)}
+                </button>
+              );
               return (
                 <div
                   key={p.id}
                   style={{
-                    borderRadius: 11, padding: "13px 14px 14px",
-                    border: `1px solid ${v > 0 ? T.edgeUp : T.edge}`,
-                    background: "rgba(0,0,0,0.3)",
+                    display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "2px 8px", minHeight: voteH, padding: "1px 4px 1px 12px", borderRadius: 10,
+                    border: `1px solid ${v > 0 ? T.edgeUp : T.edge}`, background: "rgba(0,0,0,0.3)", transition: "border-color 300ms",
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 3 }}>
-                    <Sigil id={p.factionId} size={24} color={colorOf(p.colorId).hex} width={6} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontFamily: DISPLAY, fontSize: 14, fontWeight: 600, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {p.name}
-                      </div>
-                      <div style={{ fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {factionLine(p)}
-                      </div>
-                    </div>
+                  <div style={{ flex: "1 1 150px", minWidth: 0, minHeight: 34, display: "flex", alignItems: "center", gap: 11 }}>
                     <span
-                      style={{
-                        fontFamily: MONO, fontSize: 10, padding: "3px 7px", borderRadius: 5, flex: "none",
-                        border: `1px solid ${isSpeaker || zeal ? T.edgeUp : T.edge}`,
-                        color: isSpeaker || zeal ? T.amberHi : T.faint,
-                      }}
+                      style={{ width: 34, flex: "none", fontFamily: MONO, fontSize: 12, color: isSpeaker || zeal ? T.amberHi : T.faint }}
                       title={zeal ? "Argent Flight votes first (Zeal)" : isSpeaker ? "Speaker votes last" : "Voting position"}
                     >
                       {zeal ? "ZEAL" : isSpeaker ? "LAST" : ordinal(i)}
                     </span>
+                    <Sigil id={p.factionId} size={26} color={colorOf(p.colorId).hex} width={6} />
+                    <div style={{ minWidth: 0, fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {p.name}
+                    </div>
                   </div>
-
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, margin: "8px 0 10px" }}>
-                    <button
-                      onClick={() => bump(-1)}
-                      disabled={v <= 0}
-                      style={{
-                        width: 44, height: 44, borderRadius: 9, border: `1px solid ${T.edge}`,
-                        background: "rgba(0,0,0,0.4)", color: T.amber, fontSize: 22, opacity: v <= 0 ? 0.26 : 1,
-                      }}
-                      aria-label="one less influence"
-                    >
-                      {"\u2212"}
-                    </button>
-                    <div style={{ fontFamily: MONO, fontSize: 36, fontWeight: 600, color: v > 0 ? T.ice : T.faint, minWidth: 58, textAlign: "center", lineHeight: 1 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 3, flex: "none" }}>
+                    {key(-5, "five less influence")}
+                    {key(-1, "one less influence")}
+                    <div style={{ fontFamily: MONO, fontSize: 27, fontWeight: 600, color: v > 0 ? T.ice : T.faint, minWidth: 48, textAlign: "center", lineHeight: 1 }}>
                       <Roll value={v} />
                     </div>
-                    <button
-                      onClick={() => bump(1)}
-                      style={{ width: 44, height: 44, borderRadius: 9, border: `1px solid ${T.edge}`, background: "rgba(0,0,0,0.4)", color: T.amber, fontSize: 22 }}
-                      aria-label="one more influence"
-                    >
-                      +
-                    </button>
-                  </div>
-
-                  <div style={{ display: "flex", gap: 6, justifyContent: "center" }}>
-                    <Btn size="sm" tone="ghost" onClick={() => bump(-5)} disabled={v <= 0} style={{ minWidth: 56, minHeight: 44 }}>−5</Btn>
-                    <Btn size="sm" tone="ghost" onClick={() => bump(5)} style={{ minWidth: 56, minHeight: 44 }}>+5</Btn>
+                    {key(1, "one more influence")}
+                    {key(5, "five more influence")}
                   </div>
                 </div>
               );
@@ -5960,13 +5994,11 @@ function AgendaPhase({ state, dispatch }) {
 
       <div style={{ flex: 1 }} />
 
-      <div style={{ marginTop: 18, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-        <Progress done={doneCount} total={AGENDA_STEP_COUNT} />
-        <span style={{ fontFamily: BODY, fontSize: 12, color: doneCount === AGENDA_STEP_COUNT ? T.amberHi : T.faint, transition: "color 300ms" }}>{doneCount} of {AGENDA_STEP_COUNT} steps done</span>
-        <Btn tone="solid" size="lg" style={{ minWidth: 330, fontFamily: DISPLAY, fontSize: 15 }} onClick={() => dispatch({ type: "NEXT_ROUND" })}>
+      <PhaseFoot done={doneCount} total={AGENDA_STEP_COUNT} narrow={narrow}>
+        <Btn tone="solid" size="lg" style={{ minWidth: 300, fontFamily: DISPLAY, fontSize: 15 }} onClick={() => dispatch({ type: "NEXT_ROUND" })}>
           Start round {state.round + 1}
         </Btn>
-      </div>
+      </PhaseFoot>
     </div>
   );
 }
@@ -6513,7 +6545,7 @@ export default function Extracomputer() {
     if (PHASE_ACTIONS.has(action.type)) {
       jump();
       setSplash(null);
-      transition(() => dispatch(action), "forward");
+      transition(() => dispatch(action), action.type === "END_GAME" ? "forward" : "phase");
       return;
     }
     if (action.type === "TAKE_ACTION" && action.cardN) {
@@ -6804,7 +6836,7 @@ export default function Extracomputer() {
           </div>
         )}
 
-        <div key={state.phase + state.round} className="ti4-rise" style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, position: "relative", zIndex: 2 }}>
+        <div key={state.phase + state.round} className={VT_SUPPORTED ? "ti4-phase" : "ti4-phase ti4-rise"} style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, position: "relative", zIndex: 2 }}>
           {state.phase === "strategy" && <StrategyPhase state={state} dispatch={vdispatch} />}
           {state.phase === "action" && <ActionPhase state={state} dispatch={vdispatch} clock={clock} />}
           {state.phase === "status" && <StatusPhase state={state} dispatch={vdispatch} />}

@@ -1,5 +1,6 @@
 /* Measures the built page in real Chrome, on a phone and on an iPad both ways
- * up: does anything run off the side, and can a finger hit every button?
+ * up: does anything run off the side, does any phase need to scroll on an
+ * iPad, and can a finger hit every button?
  * touch.js can only see sizes written into a style; this one hit-tests the
  * rendered page, so a padded button or a grown hit area counts for what it is.
  *
@@ -9,7 +10,12 @@ const path = require("path");
 const { chromium } = require("playwright");
 
 const URL = "file://" + path.join(path.resolve(__dirname, ".."), "index.html");
-const DEVICES = [["iPhone", 393, 852], ["iPad upright", 820, 1180], ["iPad", 1180, 820]];
+/* The last two are what an 11" iPad has left once the status bar and the home
+   indicator have taken theirs, and what the smallest iPad has. */
+const DEVICES = [["iPhone", 393, 852, 4], ["iPad upright", 820, 1130, 8], ["iPad", 1180, 770, 4], ["iPad, full table", 1180, 770, 8], ["iPad mini, full table", 1133, 694, 8]];
+
+/* On an iPad the table never scrolls: how far does this screen overrun? */
+const overrun = () => Math.max(0, ...[...document.querySelectorAll(".ti4-phase .ti4-scroll, .ti4-phase")].map((e) => e.scrollHeight - e.clientHeight));
 
 /* Runs in the page. A button passes if its tappable extent through its own
    centre is at least 44px each way (40 across, for a letter-sized key). */
@@ -53,7 +59,7 @@ const measure = () => {
 (async () => {
   const b = await chromium.launch();
   let bad = 0;
-  await Promise.all(DEVICES.map(async ([name, width, height]) => {
+  await Promise.all(DEVICES.map(async ([name, width, height, seats]) => {
     const pg = await b.newPage({ viewport: { width, height }, hasTouch: true, reducedMotion: "reduce" });
     const found = [];
     pg.setDefaultTimeout(5000);
@@ -61,6 +67,7 @@ const measure = () => {
     const wait = (ms) => pg.waitForTimeout(ms);
     const btn = (n, exact) => pg.getByRole("button", { name: n, exact }).first();
     const check = async (screen) => { await wait(350); for (const f of await pg.evaluate(measure)) found.push(`${screen}: ${f}`); };
+    const fits = async (screen) => { await check(screen); const o = await pg.evaluate(overrun); if (width >= 640 && o > 1) found.push(`${screen}: scrolls by ${o}px`); };
     const tap = async (n, exact) => { await btn(n, exact).click(); await wait(250); };
     await pg.goto(URL);
     await wait(1500);
@@ -70,11 +77,11 @@ const measure = () => {
     await tap("Begin draft"); await check("dial");
     await tap("Menu"); await wait(200);
     await tap("New game"); await tap("8", true); await tap("Randomise"); await check("setup, 8 seats");
-    await tap("4", true);
-    await tap("Begin round 1"); await check("strategy");
+    await tap(String(seats), true); await tap("Randomise");
+    await tap("Begin round 1"); await fits("strategy");
     for (let i = 0; i < 8; i++) await btn("Available").click();
-    await check("strategy, resolved");
-    await tap("Start action phase"); await check("action");
+    await fits("strategy, resolved");
+    await tap("Start action phase"); await fits("action");
     await btn("Scores", true).click(); await check("scores"); await tap("Close", true);
     await btn("Menu", true).click(); await check("menu");
     await tap("Options", true); await check("options"); await tap("Close", true);
@@ -86,8 +93,8 @@ const measure = () => {
       await wait(470);
     }
     await (await btn("Go to status phase").count() ? btn("Go to status phase") : btn("Status phase", true)).click();
-    await check("status");
-    await tap("End status phase"); await tap("Yes, it has been taken"); await check("agenda");
+    await fits("status");
+    await tap("End status phase"); await tap("Yes, it has been taken"); await fits("agenda");
     await btn("Menu", true).click(); await wait(200); await tap("Game", true); await tap("End game and record it"); await check("summary");
     await tap("Open archive"); await check("archive");
     console.log(`${found.length ? "FAIL" : "PASS"} ${name} ${width}x${height}`);
