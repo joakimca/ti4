@@ -3,8 +3,8 @@
 const { makeHost } = require('../harness');
 const { app } = makeHost();
 const { SEAT_PAD_X: PX, SEAT_PAD_TOP: PT, SEAT_PAD_BOTTOM: PB,
-        CHIP_W, CHIP_H, SPEAKER_OVERHANG: OVER, centreCardLayout, cardWidthFor,
-        seatSlots, seatScale, CARD_CY } = app;
+        CHIP_W, CHIP_H, SPEAKER_OVERHANG: OVER, centreCardLayout,
+        seatSlots, seatScale, CARD_ART } = app;
 
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
@@ -26,7 +26,7 @@ for (const [name, W, H] of screens) {
     const L = centreCardLayout(W, H, n);
     if (L.mode === 'banner') banners++;
     const iw = W - 2 * PX, ih = H - PT - PB;
-    const cw = cardWidthFor(W);
+    const cw = L.w;
     const sc = seatScale(W, n);
     const cwChip = CHIP_W * sc, chChip = CHIP_H * sc;
     const xs = [];
@@ -45,7 +45,7 @@ for (const [name, W, H] of screens) {
       if (edge < 0) console.log(`   escape: ${name} n=${n} by ${(-edge).toFixed(1)}px`);
 
       const dx = Math.abs(cx - (PX + iw / 2)) - (cwChip / 2 + cw / 2);
-      const dy = Math.abs(cy - (PT + (CARD_CY / 100) * ih)) - (chChip / 2 + L.h / 2);
+      const dy = Math.abs(cy - (PT + L.y)) - (chChip / 2 + L.h / 2);
       const clear = Math.max(dx, dy);
       worstCard = Math.min(worstCard, clear);
       if (clear < 0) console.log(`   card overlap: ${name} n=${n} by ${(-clear).toFixed(1)}px`);
@@ -76,9 +76,16 @@ for (const [, W, H] of screens) for (let n = 3; n <= 8; n++) {
   const L = centreCardLayout(W, H, n);
   if (L.mode === 'banner') continue;
   const ih = H - PT - PB;
-  worstBottom = Math.min(worstBottom, ih - ((CARD_CY / 100) * ih + L.h / 2));
+  worstBottom = Math.min(worstBottom, ih - (L.y + L.h / 2));
 }
 ok(worstBottom >= 0, `the card stays inside the ring (tightest ${worstBottom.toFixed(1)}px)`);
+
+/* it is read from the far side of the table */
+for (const [name, W, H] of screens.slice(0, 5)) for (const n of [4, 6, 8]) {
+  const L = centreCardLayout(W, H, n);
+  ok(L.mode === 'centre' && L.w >= W * 0.45 && L.h >= 240, `${name} n=${n}: the turn card is big (${L.w}x${L.h})`);
+  ok(L.w - L.h * CARD_ART > L.w * 0.5, `${name} n=${n}: the whole portrait leaves half the card for the name`);
+}
 
 console.log(`  heat by round: ${[1,2,3,4,5,6,8].map(r => `R${r} ${app.roundHeat(r).toFixed(2)}`).join('  ')}`);
 ok(app.roundHeat(1) === 0, 'round 1 is a cold sky');

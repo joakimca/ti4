@@ -10,9 +10,9 @@ const EXPORTS = [
   "currentPicker", "picksPerPlayer", "STRATEGIES", "FACTIONS", "COLORS", "EXPANSIONS",
   "fmtClock", "fmtLong", "STATUS_STEPS", "AGENDA_SECTIONS", "AGENDA_STEP_COUNT",
   "toArchiveRecord", "factionTotals", "commanderTotals", "roundHeat", "centreCardLayout",
-  "cardWidthFor", "seatSlots", "seatScale", "ringFits", "CARD_CY", "makeBattle",
+  "seatSlots", "seatScale", "ringFits", "makeBattle",
   "SEAT_PAD_X", "SEAT_PAD_TOP", "SEAT_PAD_BOTTOM", "CHIP_W", "CHIP_H", "SPEAKER_OVERHANG",
-  "Extracomputer", "T", "hexToRgb", "standings", "factionLine", "STRATEGY_MARK",
+  "Extracomputer", "T", "hexToRgb", "standings", "CARD_ART", "factionLine", "STRATEGY_MARK",
 ];
 
 function makeHost() {

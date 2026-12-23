@@ -32,7 +32,7 @@ tools/preview.py  draws that frame, to judge battle mode without a browser
 ```
 node tools/build.js           # regenerate index.html
 node tools/build.js --check   # fail if index.html is stale, write nothing
-node tools/test.js            # all scenarios (~144 assertions)
+node tools/test.js            # all scenarios (~174 assertions)
 node tools/test.js ring dial  # just those
 node tools/shots.js           # screenshots to /tmp/ti4-shots
                               #   --portrait --phone --draft --game --out DIR
@@ -127,6 +127,11 @@ Don't undo these without reading the reasoning.
 - **Starting a new game archives whatever it replaces**, marked unfinished so
   it counts toward time at the table but credits nobody with a win.
 
+- **The turn card is the one thing that must be readable from across the
+  table.** `centreCardLayout` gives it all the room the seats leave, the
+  portrait is shown whole (never cropped to a band), the name is fitted to the
+  width, and card, edge and room glow (`ti4-aura`) take the player's plastic
+  colour. Nothing that pops up in the action phase may cover it.
 - **A tie on points goes to initiative order** (`standings`), in the summary
   and the archive alike. It used to go to whoever had spent the least time.
 - **The phone is a layout, not a squeeze.** Under `NARROW` (640px) grids
@@ -174,7 +179,9 @@ The brief was premium and smooth. The rules that keep it that way:
 - **The galaxy has a painted nebula** (`nebula()`), computed once just after
   first paint and drawn as a bitmap from then on. A cold and a hot version of
   the same clouds cross-fade as the game goes on. Behind a modal it skips
-  frames (`Stage.veils`).
+  frames (`Stage.veils`). Its colours are `SKY`: blue and teal warming to
+  violet and rose. **No amber or orange in the clouds** — dim orange is brown,
+  and it was rejected as ugly. Brightness is rolled off so names stay legible.
 - **Starting a game and changing phase is a jump** (`jump()`): the stars run
   exactly one lap, so they end where they began and nothing has to settle.
 - **The curtain has its own View Transition name** and sits above the screen

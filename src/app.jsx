@@ -421,9 +421,6 @@ function seatSlots(n) {
    to whatever room the run leaves — down to the point where the names stop
    being readable, and no further. */
 const SEAT_MIN_SCALE = 0.72;
-/* Vertical centre of the card, as a percentage of the ring's inner box.
-   Below halfway, because the seats now live on the upper arc. */
-const CARD_CY = 58;
 function seatScale(ringW, n) {
   const iw = Math.max(40, ringW - 2 * SEAT_PAD_X);
   if (n <= 1) return 1;
@@ -439,42 +436,41 @@ function ringFits(ringW, n) {
   return iw / (n - 1) >= CHIP_W * seatScale(ringW, n);
 }
 
-/* How much card fits inside the ring without touching a seat.
-   The binding seat is usually a diagonal one, not the top or bottom,
-   so this walks every seat rather than guessing from the radius:
-   a seat clears if it is far enough sideways OR far enough vertically. */
+/* The card says whose turn it is, and it is read from the far side of the
+   table, so it takes all the room the seats leave: every width is tried,
+   the seats above that width say how high it may reach, and the biggest
+   card wins. `y` is its centre, in pixels down the ring's inner box. */
 const CHIP_HALF_H = CHIP_H / 2;
-const CARD_TIERS = [
-  { mode: "centre", sigil: 76, faction: true, timer: 25, total: true, pad: 20, h: 225 },
-  { mode: "centre", sigil: 56, faction: true, timer: 22, total: true, pad: 16, h: 170 },
-  { mode: "centre", sigil: 46, faction: false, timer: 20, total: true, pad: 14, h: 132 },
-  { mode: "centre", sigil: 36, faction: false, timer: 18, total: false, pad: 12, h: 104 },
-];
-const BANNER_TIER = { mode: "banner", sigil: 34, faction: false, timer: 20, total: true, pad: 10, h: 0 };
-
-function cardWidthFor(ringW) {
-  return Math.min(310, Math.max(40, ringW - 2 * SEAT_PAD_X) * 0.46);
-}
+const CARD_GAP = 12;
+const CARD_MIN_H = 150;
+const CARD_MAX = { w: 860, h: 440 };
+const CARD_WIDEST = 2.35;               // width over height; wider reads as a strip
+const CARD_ART = 520 / 808;             // the portraits' own shape, so none is cropped
+const BANNER_TIER = { mode: "banner", w: 0, h: 0, y: 0 };
 
 function centreCardLayout(ringW, ringH, seats) {
   const iw = Math.max(40, ringW - 2 * SEAT_PAD_X);
   const ih = Math.max(40, ringH - SEAT_PAD_TOP - SEAT_PAD_BOTTOM);
-  const cw = cardWidthFor(ringW);
   const n = Math.max(3, seats || 6);
   if (!ringFits(ringW, n)) return BANNER_TIER;
   const sc = seatScale(ringW, n);
-  /* the card sits below the seats, in the half of the ring they vacated */
-  let hMax = 2 * ((100 - CARD_CY) / 100) * ih - 8;
-  for (const slot of seatSlots(n)) {
-    const dx = Math.abs(slot.x - 50) / 100 * iw;
-    const dy = Math.abs(slot.y - CARD_CY) / 100 * ih;
-    if (dx >= (CHIP_W * sc) / 2 + cw / 2 + 4) continue;
-    hMax = Math.min(hMax, 2 * (dy - CHIP_HALF_H * sc - 6));
+  const floor = ih - 4;
+  let best = null;
+  for (let w = Math.min(CARD_MAX.w, ringW - 48); w >= 300; w -= 10) {
+    let top = 0;
+    for (const slot of seatSlots(n)) {
+      const dx = Math.abs(slot.x - 50) / 100 * iw;
+      if (dx >= (CHIP_W * sc) / 2 + w / 2 + CARD_GAP) continue;
+      top = Math.max(top, (slot.y / 100) * ih + CHIP_HALF_H * sc + CARD_GAP);
+    }
+    const h = Math.min(floor - top, w / 1.7, CARD_MAX.h);
+    if (h < CARD_MIN_H) continue;
+    const used = Math.min(w, h * CARD_WIDEST);
+    if (!best || used * h > best.w * best.h) best = { mode: "centre", w: Math.round(used), h: Math.floor(h), y: (top + floor) / 2 };
   }
-  for (const tier of CARD_TIERS) if (hMax >= tier.h) return tier;
   /* Nothing fits inside the ring. Move the active player to a bar
      under it rather than letting the card sit on top of the seats. */
-  return BANNER_TIER;
+  return best || BANNER_TIER;
 }
 
 const picksPerPlayer = (count) => (count <= 4 ? 2 : 1);
@@ -731,10 +727,18 @@ function makeBattle(W, H) {
 /* ---------- the nebula ----------
    Gas and dust in the galaxy's two arms, computed once and then only ever
    drawn as a rotating picture. Two paintings of the same clouds: cold for
-   the early rounds, burning for the late ones. */
+   the early rounds, burning for the late ones.
+
+   Colour is a ramp from shadow to light, never warm paint on black: a dim
+   orange is brown, and brown is mud. Shadows are always blue or violet, and
+   only the brightest gas is allowed any warmth. */
 const WARP_MS = 1500;
 const NEBULA_REACH = 1.5;     // how far the clouds extend, in units of R
 let NEBULA = null;
+const SKY = {
+  cold: { a: [22, 46, 122], b: [8, 84, 112], hi: [96, 150, 196] },      // sapphire into teal, ice on the crests
+  hot: { a: [66, 34, 148], b: [24, 62, 156], hi: [206, 128, 190] },     // violet into cobalt, rose on the crests
+};
 function nebula() {
   if (NEBULA) return NEBULA;
   const N = 512;
@@ -787,25 +791,23 @@ function nebula() {
       const edge = 1 - step(0.55, 1, r);
       let d = Math.pow(step(0.26, 0.86, gas), 1.25) * (0.30 + 0.70 * arm) * edge;
       d *= 1 - 0.62 * step(0.46, 0.68, dust) * step(0.06, 0.3, r);
-      const core = Math.exp(-u * u * 9) * (0.55 + 0.45 * gas);
-      const bulge = Math.exp(-u * u * 2.2) * 0.32 * gas;
-      const hue = fbm(x * 1.5 + 40, y * 1.5 + 23, 3);
-      const teal = step(0.30, 0.62, hue);
-      const lit = Math.pow(step(0.5, 0.92, gas), 1.6) * arm * edge;    // the bright filaments
+      /* the filaments: a ridge wherever the noise crosses its middle */
+      const vein = Math.pow(1 - Math.abs(2 * fbm(x * 5 + wy * 3.4 + 9, y * 5 + wx * 3.4 + 27, 4) - 0.94), 7);
+      const core = Math.exp(-u * u * 7) * (0.4 + 0.6 * gas);
+      const hue = step(0.34, 0.6, fbm(x * 1.5 + 40, y * 1.5 + 23, 3));
+      /* both are rolled off, so no one patch outshines the names over it */
+      const body = 0.72 * (1 - Math.exp(-1.7 * (d + core * 0.3)));
+      const lit = 0.42 * (1 - Math.exp(-2 * (d * (0.25 * d + 0.9 * vein * step(0.08, 0.4, d)) + core * 0.14)));
       const g = (rnd() - 0.5) * 2.2;                     // dither: dark gradients band otherwise
       const o = (j * N + i) * 4;
-      const put = (img, cr, cg, cb) => {
-        img.data[o] = clamp(cr + g, 0, 255); img.data[o + 1] = clamp(cg + g, 0, 255);
-        img.data[o + 2] = clamp(cb + g, 0, 255); img.data[o + 3] = 255;
+      const paint = (img, a, b, hi) => {
+        for (let k = 0; k < 3; k++) {
+          img.data[o + k] = clamp(body * (a[k] + (b[k] - a[k]) * hue) + lit * hi[k] + g, 0, 255);
+        }
+        img.data[o + 3] = 255;
       };
-      put(cold.img,
-        d * (62 - 48 * teal) + core * 104 + bulge * 58 + lit * 34,
-        d * (32 + 32 * teal) + core * 74 + bulge * 40 + lit * 40,
-        d * (98 - 8 * teal) + core * 42 + bulge * 34 + lit * 52);
-      put(hot.img,
-        d * (122 - 34 * teal) + core * 168 + bulge * 108 + lit * 92,
-        d * (32 + 4 * teal) + core * 98 + bulge * 50 + lit * 52,
-        d * (34 + 30 * teal) + core * 40 + bulge * 22 + lit * 26);
+      paint(cold.img, SKY.cold.a, SKY.cold.b, SKY.cold.hi);
+      paint(hot.img, SKY.hot.a, SKY.hot.b, SKY.hot.hi);
     }
   }
   cold.c.putImageData(cold.img, 0, 0);
@@ -2124,14 +2126,8 @@ function GlobalStyle() {
 .ti4-splash-text { animation: ti4-splash-text 620ms var(--e-out) var(--d, 140ms) both; }
 @keyframes ti4-splash-text { from { opacity: 0; transform: translateX(46px); } to { opacity: 1; transform: none; } }
 
-@keyframes ti4-breathe {
-  0%, 100% { box-shadow: 0 0 0 1px ${T.amber}, 0 0 40px -8px rgba(201,162,75,0.6); }
-  50%      { box-shadow: 0 0 0 1px ${T.amberHi}, 0 0 64px -6px rgba(233,209,145,0.8); }
-}
-@keyframes ti4-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes ti4-toast { from { opacity: 0; transform: translate(-50%, 18px) scale(.94); } to { opacity: 1; transform: translate(-50%, 0); } }
-@keyframes ti4-pop { from { opacity: 0; transform: scale(.72); } to { opacity: 1; transform: scale(1); } }
-.ti4-breathe { animation: ti4-breathe 3.6s ease-in-out infinite; }
+@keyframes ti4-aura { from { opacity: .72; } to { opacity: 1; } }
+.ti4-aura { animation: ti4-aura 3.2s ease-in-out infinite alternate; }
 @keyframes ti4-breathe-soft {
   0%, 100% { box-shadow: 0 0 0 0 rgba(201,162,75,0.34); }
   50%      { box-shadow: 0 0 0 7px rgba(201,162,75,0); }
@@ -2302,9 +2298,8 @@ html[data-nav="fade"]::view-transition-new(screen) { animation: none; }
 .ti4-screen-in { animation: ti4-in 560ms var(--e-out) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ti4-breathe { animation: none; box-shadow: 0 0 0 1px ${T.amberHi}, 0 0 34px -6px rgba(201,162,75,0.5); }
   .ti4-breathe-soft { animation: none; box-shadow: 0 0 0 3px rgba(201,162,75,0.3); }
-  .ti4-breathe-energy, .ti4-ring-pulse, .ti4-ring-march, .ti4-float, .ti4-sway, .ti4-spin-slow, .ti4-kenburns, .ti4-marquee, .ti4-sheen::after { animation: none; }
+  .ti4-breathe-energy, .ti4-aura, .ti4-ring-pulse, .ti4-ring-march, .ti4-float, .ti4-sway, .ti4-spin-slow, .ti4-kenburns, .ti4-marquee, .ti4-sheen::after { animation: none; }
   .ti4-slide, .ti4-lane-fill { transition: none; }
   .ti4-roll-up, .ti4-roll-down, .ti4-splash-band, .ti4-splash-icon, .ti4-splash-text,
   .ti4-rise, .ti4-toast, .ti4-pop, .ti4-in, .ti4-in-scale, .ti4-in-left, .ti4-in-fade, .ti4-deal, .ti4-num-pop,
@@ -5270,6 +5265,96 @@ function Comet({ from, to, w, h, color, trip }) {
   );
 }
 
+/* The biggest size at which a name still fits on one line. Measured, because
+   "Sol" and "Naaz-Rokha" are not the same problem. */
+let fitCtx = null;
+function fitName(text, maxW, maxPx, minPx = 18) {
+  if (!fitCtx && typeof document !== "undefined") {
+    const cv = document.createElement("canvas");
+    fitCtx = cv && cv.getContext ? cv.getContext("2d") : null;
+  }
+  let at100 = String(text).length * 74;
+  if (fitCtx && fitCtx.measureText) {
+    fitCtx.font = `700 100px ${DISPLAY}`;
+    const m = fitCtx.measureText(text);
+    if (m && m.width > 0) at100 = m.width;
+  }
+  return Math.floor(clamp((maxW / (at100 * 1.03)) * 100, minPx, maxPx));
+}
+
+/* Whose turn it is. The portrait is shown whole and the rest of the card is
+   the player's own plastic, so the colour alone answers from across a room. */
+function TurnCard({ player, w, h, turnMs, slow, options }) {
+  const c = colorOf(player.colorId).hex;
+  const k = h / 340;
+  const banner = h < 150;
+  const art = Math.round(h * CARD_ART);
+  const pad = Math.round(clamp(26 * k, 12, 34));
+  const room = w - art - pad * 2;
+  const crest = Math.round(banner ? 34 : clamp(78 * k, 44, 98));
+  const timers = options.turnTimers;
+  const name = fitName(player.name, room, banner ? 30 : (timers ? 84 : 104) * k);
+  const edge = slow ? T.danger : c;
+  return (
+    <div
+      data-turn-card={player.id}
+      style={{
+        position: "relative", isolation: "isolate", overflow: "hidden", width: w, height: h, borderRadius: banner ? 14 : 20,
+        background: `radial-gradient(130% 150% at 100% 0%, ${mix(c, T.hullSolid, 0.4)} 0%, ${mix(c, T.hullSolid, 0.6)} 48%, ${mix(c, T.hullSolid, 0.78)} 100%)`,
+        border: `${banner ? 2 : 3}px solid ${edge}`,
+        boxShadow: `0 0 0 1px rgba(4,6,13,0.7), 0 0 70px -6px ${hexA(edge, 0.75)}, 0 26px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.25)`,
+        transition: "border-color 600ms, box-shadow 600ms",
+      }}
+    >
+      <div key={player.id} className="ti4-art-in" aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: art }}>
+        <FactionArt id={player.factionId} style={{ position: "absolute", inset: 0 }} />
+        <div style={{ position: "absolute", inset: 0, boxShadow: `inset -2px 0 0 ${hexA(c, 0.9)}` }} />
+      </div>
+      <div
+        key={`t${player.id}`}
+        style={{
+          position: "absolute", left: art, right: 0, top: 0, bottom: 0, padding: `${Math.round(pad * 0.8)}px ${pad}px`,
+          display: "flex", flexDirection: "column", justifyContent: banner ? "center" : "space-between", gap: banner ? 4 : 0, minWidth: 0,
+        }}
+      >
+        <div className="ti4-in" style={{ display: "flex", alignItems: "center", gap: Math.round(14 * Math.max(k, 0.6)), minWidth: 0 }}>
+          {!banner && (
+            <Crest
+              factionId={player.factionId} color={c} size={crest} state="active" style={{ flex: "none" }}
+              progress={timers && options.apAlertSeconds > 0 ? turnMs / (options.apAlertSeconds * 1000) : null}
+            />
+          )}
+          <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                display: "inline-block", padding: banner ? "2px 9px" : `${Math.round(5 * k)}px ${Math.round(14 * k)}px`, borderRadius: 99, whiteSpace: "nowrap",
+                background: slow ? T.danger : c, color: "#07090f",
+                fontFamily: BODY, fontSize: banner ? 10.5 : clamp(17 * k, 12, 21), fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase",
+              }}
+            >
+              {slow ? "Still thinking" : "Now playing"}
+            </div>
+            {!banner && factionOf(player.factionId)?.name !== player.name && (
+              <div style={{ fontFamily: BODY, fontSize: clamp(17 * k, 12, 21), fontWeight: 500, color: T.ice, opacity: 0.86, marginTop: Math.round(8 * k), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {factionOf(player.factionId)?.name}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="ti4-in" style={{ "--d": "80ms", fontFamily: DISPLAY, fontSize: name, fontWeight: 700, lineHeight: 1.08, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textShadow: "0 3px 18px rgba(4,6,13,0.75)" }}>
+          {player.name}
+        </div>
+        {timers && (
+          <div style={{ display: "flex", alignItems: "baseline", gap: Math.round(clamp(18 * k, 9, 24)), whiteSpace: "nowrap" }}>
+            <span style={{ fontFamily: MONO, fontSize: banner ? 26 : Math.min(66 * k, room * 0.24), fontWeight: 600, lineHeight: 1, color: slow ? "#ffb3a6" : "#fff" }}>{fmtClock(turnMs)}</span>
+            <span style={{ fontFamily: MONO, fontSize: clamp(20 * k, 12, 25), color: T.ice, opacity: 0.72 }}>{fmtClock(player.totalMs + turnMs)} total</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ActionPhase({ state, dispatch, clock }) {
   const { w: vw } = useViewport();
   const narrow = vw < NARROW;
@@ -5345,6 +5430,16 @@ function ActionPhase({ state, dispatch, clock }) {
           visibility: card.mode === "banner" ? "hidden" : "visible",
         }}
       >
+        {/* The room takes the colour of whoever is playing. One layer each,
+            so a hand-over is a cross-fade and nothing repaints. */}
+        {state.players.map((p) => (
+          <div
+            key={`aura${p.id}`} aria-hidden="true"
+            style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: livePlayer && !allPassed && p.id === livePlayer.id ? 1 : 0, transition: "opacity 900ms ease" }}
+          >
+            <div className="ti4-aura" style={{ position: "absolute", inset: 0, background: `radial-gradient(ellipse 62% 74% at 50% 62%, ${hexA(colorOf(p.colorId).hex, 0.5)} 0%, ${hexA(colorOf(p.colorId).hex, 0.2)} 46%, ${hexA(colorOf(p.colorId).hex, 0)} 100%)` }} />
+          </div>
+        ))}
         {/* Seats orbit the inner box. Its insets reserve exactly one half
             seat-chip on every side, so nothing can spill into the top bar. */}
         <div style={{ position: "absolute", top: SEAT_PAD_TOP, right: SEAT_PAD_X, bottom: SEAT_PAD_BOTTOM, left: SEAT_PAD_X }}>
@@ -5490,7 +5585,7 @@ function ActionPhase({ state, dispatch, clock }) {
           });
         })()}
 
-          <div style={{ position: "absolute", left: "50%", top: `${CARD_CY}%`, transform: "translate(-50%,-50%)", width: "min(310px, 46%)", display: card.mode === "centre" ? "block" : "none" }}>
+          <div style={{ position: "absolute", left: "50%", top: card.y, transform: "translate(-50%,-50%)", width: allPassed ? "min(420px, 80%)" : card.w, display: card.mode === "centre" ? "block" : "none" }}>
           {allPassed ? (
             <Panel style={{ textAlign: "center", padding: "26px 20px" }}>
               <Eyebrow>Every player has passed</Eyebrow>
@@ -5500,54 +5595,7 @@ function ActionPhase({ state, dispatch, clock }) {
               <Btn tone="solid" full onClick={() => dispatch({ type: "BEGIN_STATUS_PHASE" })}>Go to status phase</Btn>
             </Panel>
           ) : livePlayer ? (
-            <div
-              className={slow ? "" : "ti4-breathe"}
-              style={{
-                background: `linear-gradient(180deg, ${T.hullHi}, ${T.hullSolid})`, borderRadius: 14,
-                padding: `${card.pad}px ${card.pad}px ${card.pad - 2}px`, textAlign: "center",
-                border: `1px solid ${slow ? T.danger : "transparent"}`,
-                boxShadow: slow ? "0 0 38px -8px rgba(217,122,106,0.65)" : undefined,
-                position: "relative", overflow: "hidden", isolation: "isolate",
-              }}
-            >
-              {/* the active faction's character, behind the clock */}
-              <div key={livePlayer.id} className="ti4-art-in" aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: -1 }}>
-                <FactionArt id={livePlayer.factionId} className="ti4-kenburns" style={{ position: "absolute", inset: 0, opacity: 0.66, backgroundPosition: "center 20%" }} />
-                <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${hexA(T.hullHi, 0.12)} 0%, ${hexA(T.hullSolid, 0.74)} 56%, ${hexA(T.hullSolid, 0.96)} 100%)` }} />
-              </div>
-              <div key={`c${livePlayer.id}`} className="ti4-in-scale" style={{ display: "flex", justifyContent: "center", marginBottom: card.sigil > 50 ? 10 : 6 }}>
-                <Crest
-                  factionId={livePlayer.factionId} color={colorOf(livePlayer.colorId).hex} size={card.sigil} state="active"
-                  progress={state.options.turnTimers && state.options.apAlertSeconds > 0 ? turnMs / (state.options.apAlertSeconds * 1000) : null}
-                />
-              </div>
-              <div key={`n${livePlayer.id}`} className="ti4-in" style={{ "--d": "80ms", fontFamily: DISPLAY, fontSize: card.sigil > 50 ? 20 : 17, fontWeight: 700, color: T.ice, letterSpacing: "0.03em", textShadow: "0 2px 12px rgba(0,0,0,0.8)" }}>
-                {livePlayer.name}
-              </div>
-              {card.faction && (
-                <div style={{ fontFamily: BODY, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: T.dim, marginTop: 6 }}>
-                  {factionOf(livePlayer.factionId)?.name}
-                </div>
-              )}
-              {state.options.turnTimers && (
-                <>
-                  <div style={{ fontFamily: MONO, fontSize: card.timer, fontWeight: 600, color: slow ? T.danger : T.amberHi, marginTop: card.sigil > 50 ? 12 : 8 }}>
-                    {fmtClock(turnMs)}
-                  </div>
-                  {card.total && (
-                    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "center", gap: 7, marginTop: 5, opacity: 0.62 }}>
-                      <span style={{ fontFamily: MONO, fontSize: 13, color: T.dim }}>{fmtClock(livePlayer.totalMs + turnMs)}</span>
-                      <span style={{ fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint }}>total</span>
-                    </div>
-                  )}
-                </>
-              )}
-              {slow && (
-                <div style={{ fontFamily: BODY, fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: T.danger, marginTop: 6 }}>
-                  Someone say something
-                </div>
-              )}
-            </div>
+            <TurnCard player={livePlayer} w={card.w} h={card.h} turnMs={turnMs} slow={slow} options={state.options} />
           ) : null}
           </div>
         </div>
@@ -5560,32 +5608,8 @@ function ActionPhase({ state, dispatch, clock }) {
             <Btn tone="solid" size="sm" onClick={() => dispatch({ type: "BEGIN_STATUS_PHASE" })}>Status phase</Btn>
           </div>
         ) : livePlayer ? (
-          <div
-            style={{
-              display: "flex", alignItems: "center", gap: 12, margin: "0 16px 10px", padding: "11px 14px", borderRadius: 11, flex: "none",
-              border: `1px solid ${slow ? T.danger : T.amber}`,
-              background: slow ? "rgba(217,122,106,0.10)" : "rgba(201,162,75,0.10)",
-            }}
-          >
-            <Crest factionId={livePlayer.factionId} color={colorOf(livePlayer.colorId).hex} size={card.sigil} state="active" />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontFamily: DISPLAY, fontSize: 16, fontWeight: 700, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {livePlayer.name}
-              </div>
-              <div style={{ fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint }}>
-                {factionLine(livePlayer)}
-              </div>
-            </div>
-            {state.options.turnTimers && (
-              <div style={{ textAlign: "right", flex: "none" }}>
-                <div style={{ fontFamily: MONO, fontSize: card.timer, fontWeight: 600, color: slow ? T.danger : T.amberHi, lineHeight: 1.1 }}>
-                  {fmtClock(turnMs)}
-                </div>
-                <div style={{ fontFamily: MONO, fontSize: 10.5, color: T.faint, opacity: 0.75 }}>
-                  {fmtClock(livePlayer.totalMs + turnMs)} total
-                </div>
-              </div>
-            )}
+          <div style={{ margin: "12px 16px 14px", flex: "none" }}>
+            <TurnCard player={livePlayer} w={Math.min(vw - 32, 620)} h={132} turnMs={turnMs} slow={slow} options={state.options} />
           </div>
         ) : null
       )}
@@ -6323,7 +6347,7 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
             <div>
               <div style={{ fontFamily: DISPLAY, fontSize: 14.5, fontWeight: 600, color: T.ice }}>Slow-turn nudge</div>
-              <div style={{ fontFamily: BODY, fontSize: 11.5, color: T.faint }}>The centre card turns red once a turn runs long. No popup, no interruption.</div>
+              <div style={{ fontFamily: BODY, fontSize: 11.5, color: T.faint }}>The turn card is edged in red once a turn runs long. No popup, no interruption.</div>
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               {[0, 120, 180, 300].map((v) => (
@@ -6428,17 +6452,18 @@ function PhaseCurtain({ round, phase, fresh, first }) {
 /* A strategy card played: called out in its own colour, because the rest of
    the table has a decision to make about it. Like the curtain, it never
    takes a tap. */
+/* Clear of the turn card, which has just changed hands and matters more. */
 function CardSplash({ n, who }) {
   const s = STRATEGIES[n - 1];
   const { w } = useViewport();
   const narrow = w < NARROW;
   return (
-    <div className="ti4-splash" aria-hidden="true" style={{ position: "fixed", left: 0, right: 0, top: "50%", height: narrow ? 150 : 190, marginTop: narrow ? -75 : -95, zIndex: 70, pointerEvents: "none", overflow: "hidden" }}>
+    <div className="ti4-splash" aria-hidden="true" style={{ position: "fixed", left: 0, right: 0, top: `calc(env(safe-area-inset-top, 0px) + ${narrow ? 288 : 74}px)`, height: narrow ? 150 : 170, zIndex: 70, pointerEvents: "none", overflow: "hidden" }}>
       <div
         className="ti4-splash-band"
         style={{
           position: "absolute", inset: 0,
-          background: `linear-gradient(90deg, rgba(4,6,13,0) 0%, rgba(4,6,13,0.94) 18%, ${mix(s.hex, "#04060d", 0.72)} 50%, rgba(4,6,13,0.94) 82%, rgba(4,6,13,0) 100%)`,
+          background: `linear-gradient(90deg, rgba(4,6,13,0) 0%, rgba(4,6,13,0.97) 18%, ${mix(s.hex, "#04060d", 0.72)} 50%, rgba(4,6,13,0.97) 82%, rgba(4,6,13,0) 100%)`,
           borderTop: `1px solid ${hexA(s.hex, 0.8)}`, borderBottom: `1px solid ${hexA(s.hex, 0.8)}`,
           WebkitMaskImage: "linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent)", maskImage: "linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent)",
         }}
