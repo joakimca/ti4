@@ -128,7 +128,7 @@ const html = `<!DOCTYPE html>
 ${fontCss}
   html, body { margin: 0; padding: 0; height: 100%; background: #04060d; overscroll-behavior: none; }
   body { -webkit-text-size-adjust: 100%; }
-  /* The first thing seen: Mecatol waking up. Once the app has drawn itself
+  /* The first thing seen: the mark. Once the app has drawn itself
      underneath, the camera flies through the hex. It never takes a tap, so
      it costs nobody any time. */
   #boot { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;

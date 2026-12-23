@@ -10,7 +10,7 @@ Live at https://joakimca.github.io/ti4/ via GitHub Pages from `main`.
 ```
 src/app.jsx       the only source file. Edit this.
 index.html        BUILD OUTPUT — never hand-edit, it is regenerated
-icon.png          app icon (Mecatol Rex, backlit in a gold hex) — generated
+icon.png          app icon (a warship cut out of a gold hex) — generated
 icon-512.png      the same for the web manifest — generated
 assets/           faction art, faction icons, webfonts — generated, committed
 assets/brand/     the hex mark on its own, transparent — generated
@@ -151,8 +151,11 @@ Don't undo these without reading the reasoning.
   overruns. Setup may scroll at 5+ seats, so its Begin button is pinned.
 - **Each stage of the draft keys its scroll container.** Unkeyed, React reuses
   the node and the dial opens scrolled out of view on a small screen.
-- **The icon is full bleed**: iOS rounds the corners itself. The build stamps
-  its URL with a content hash so a new one is actually fetched.
+- **The icon is one shape inside another**: a faceted gold hex with a warship
+  cut out of it, flat on black. A rendered planet in a bevelled gold frame was
+  rejected as ugly. Judge it at 60px and 29px, not at 1024. It is full bleed:
+  iOS rounds the corners itself. The build stamps its URL with a content hash
+  so a new one is actually fetched.
 
 ## Motion
 
@@ -172,17 +175,15 @@ The brief was premium and smooth. The rules that keep it that way:
   can snapshot both sides. Only the `screen` layer is named: naming the
   galaxy would paint it *above* the root and hide the UI. Elsewhere, and in
   the test harness, `transition` is a plain call.
-- **Between phases the top bar must not stir** (`transition(…, "phase")`). It used
-  to be inside the picture that scaled and blurred, and the phase's own
-  entrance ran on top of that, which read as the menu jumping. Now only
-  `.ti4-phase` is named: one fades out, the next rises in, nothing else moves.
-  No blur in any transition, and no second entrance on a phase's panels.
+- **Between phases the top bar must not stir.** It used to be inside the picture
+  that scaled and blurred, which read as the menu jumping. Phases do not use a
+  View Transition at all now, only opacity. No blur in any transition, and no
+  second entrance on a phase's panels.
 - **Async navigation awaits first, then transitions.** Archiving an old game
   is async; the transition only wraps the synchronous swap.
-- **The phase curtain never takes a tap** and goes quiet on undo/redo (a
-  timestamp, since an undo that does not change the phase never runs the
-  effect that would clear a flag). An undone phase change takes its curtain
-  down with it.
+- **The phase curtain goes quiet on undo/redo** (a timestamp, since an undo that
+  does not change the phase never runs the effect that would clear a flag). An
+  undone phase change takes its curtain down with it.
 - **The draft reveal is one choreography** in CSS delays: veil, card rises
   face down, flips at 800ms, flare and sparks, icon stamps, name tracks in,
   Continue last. Tap anywhere but the card or button to skip (`.ti4-skip`
@@ -197,10 +198,18 @@ The brief was premium and smooth. The rules that keep it that way:
   with dark lanes, painted once at the screen's own resolution on its own
   canvas behind the moving stars. Two versions of a painted nebula were tried
   and rejected as ugly and pixelated; do not bring one back.
-- **Starting a game and changing phase is a jump** (`jump()`): the stars run
-  exactly one lap, so they end where they began and nothing has to settle.
-- **The curtain has its own View Transition name** and sits above the screen
-  layer. Without it the incoming screen paints over the banner.
+- **A phase change is a journey, one thing at a time** (`travel`, `VOYAGE`):
+  the phase fades out, the change happens while nothing shows, the title stands
+  alone over the horizon, the new phase fades in. Grand but never stressful.
+  Never let two of those overlap, and never let anything reverse direction:
+  old and new crossing each other read as the screen hopping back and forth.
+  A tap on the title skips it; undo before it has left calls it off; any other
+  action first completes it. Reduced motion and the test harness change at once.
+- **The sun on the horizon moves along with the phases**, dawn to dusk.
+- **The stars glide, they do not warp** (`jump()`): one lap over five seconds,
+  short trails that grow out of the star and back into it. They end where they
+  began. Asking again mid-glide is ignored, or every star would snap back.
+- **Screens move the way you go**: forward comes towards you, back recedes.
 - **The turn travels.** A comet runs the ring from the last player to the next,
   and the seat lights as it lands (the ~450ms delay on `ti4-seat-on` and
   `ti4-shock-land` is that flight; change them together).

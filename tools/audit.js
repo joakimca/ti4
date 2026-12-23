@@ -66,7 +66,12 @@ const measure = () => {
     pg.on("pageerror", (e) => found.push(`error: ${e.message}`));
     const wait = (ms) => pg.waitForTimeout(ms);
     const btn = (n, exact) => pg.getByRole("button", { name: n, exact }).first();
-    const check = async (screen) => { await wait(350); for (const f of await pg.evaluate(measure)) found.push(`${screen}: ${f}`); };
+    /* a panel still growing into place measures a pixel or two short */
+    const settle = () => pg.evaluate(() => Promise.race([
+      Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < 5000).map((a) => a.finished.catch(() => 0))),
+      new Promise((r) => setTimeout(r, 3000)),
+    ]).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))));
+    const check = async (screen) => { await wait(350); await settle(); for (const f of await pg.evaluate(measure)) found.push(`${screen}: ${f}`); };
     const fits = async (screen) => { await check(screen); const o = await pg.evaluate(overrun); if (width >= 640 && o > 1) found.push(`${screen}: scrolls by ${o}px`); };
     const tap = async (n, exact) => { await btn(n, exact).click(); await wait(250); };
     await pg.goto(URL);

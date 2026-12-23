@@ -1,6 +1,7 @@
-/* Renders the app icon: Mecatol Rex, lit from behind, held in a faceted gold
- * hex. Drawn by a fragment shader in real Chrome, so the gold has actual
- * facets and reflections rather than a painted gradient.
+/* Renders the app icon: a gold system hex with a warship cut out of it.
+ * Flat, faceted metal on black and nothing else: no frame, no glow, no
+ * scenery. It has to read at 29px, so it is one shape inside another, and the
+ * ship's stern and wingtips run parallel to the hex around them.
  *
  *   node tools/icon.js                 icon.png (180) and icon-512.png
  *   node tools/icon.js --out /tmp/x    also a 1024 master, for looking at
@@ -20,10 +21,10 @@ const FRAG = `
 precision highp float;
 uniform vec2 uOff;       /* sub-pixel offset, for anti-aliasing */
 uniform float uSize;
-uniform float uMark;     /* 1: the mark alone on transparency */
+uniform float uMark;     /* 1: the hex alone on transparency, ship cut through */
 
-const float APO = 0.690;     /* outer apothem of the hex */
-const float WID = 0.196;     /* width of the gold band */
+const float APO = 0.70;  /* apothem of the hex */
+const vec3 HOT = vec3(1.0, 0.93, 0.80);
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
@@ -31,164 +32,92 @@ float vnoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-float fbm(vec2 p) {
-  float a = 0.5, s = 0.0;
-  for (int k = 0; k < 6; k++) { s += a * vnoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= 0.5; }
-  return s;
+
+/* distance to a pointy-top hexagon */
+float sdHex(vec2 p, float r) {
+  const vec3 k = vec3(-0.8660254, 0.5, 0.57735);
+  p = abs(p.yx);
+  p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy;
+  p -= vec2(clamp(p.x, -k.z * r, k.z * r), r);
+  return length(p) * sign(p.y);
 }
 
-/* pointy-top hexagon: distance to its edge, and which face we are nearest */
-float hexDist(vec2 p, out vec2 n) {
-  float best = -1e9;
-  for (int k = 0; k < 6; k++) {
-    float a = radians(60.0 * float(k));
-    vec2 d = vec2(cos(a), sin(a));
-    float v = dot(p, d);
-    if (v > best) { best = v; n = d; }
+/* distance to the ship: half its outline, prow to stern, mirrored */
+float sdShip(vec2 p) {
+  p.x = abs(p.x);
+  vec2 v[15];
+  v[0]=vec2(-0.2000,0.4000);
+  v[1]=vec2(0.0000,0.6680);
+  v[2]=vec2(0.0600,0.1600);
+  v[3]=vec2(0.1040,0.0950);
+  v[4]=vec2(0.1120,-0.0500);
+  v[5]=vec2(0.3980,-0.2620);
+  v[6]=vec2(0.4140,0.0600);
+  v[7]=vec2(0.4380,0.0600);
+  v[8]=vec2(0.4760,-0.2350);
+  v[9]=vec2(0.4760,-0.4280);
+  v[10]=vec2(0.1960,-0.4700);
+  v[11]=vec2(0.1500,-0.5600);
+  v[12]=vec2(0.0740,-0.5600);
+  v[13]=vec2(0.0000,-0.6900);
+  v[14]=vec2(-0.2000,-0.6900);
+  float d = 1e9, sg = 1.0;
+  vec2 b = v[14];
+  for (int k = 0; k < 15; k++) {
+    vec2 a = v[k], e = b - a, w = p - a;
+    vec2 q = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
+    d = min(d, dot(q, q));
+    bool c1 = p.y >= a.y, c2 = p.y < b.y, c3 = e.x * w.y > e.y * w.x;
+    if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) sg = -sg;
+    b = a;
   }
-  return best;
+  return sg * sqrt(d);
 }
 
-/* a studio for the gold to reflect: a big soft key above left, a cool fill
-   low on the right, a hot strip, and dark between them for contrast */
-vec3 studio(vec3 r) {
-  vec3 c = mix(vec3(0.05, 0.035, 0.03), vec3(0.20, 0.15, 0.10), smoothstep(-0.6, 0.9, r.y));
-  float key = pow(max(dot(r, normalize(vec3(-0.55, 0.78, 0.45))), 0.0), 5.0);
-  float strip = smoothstep(0.10, 0.0, abs(r.y - 0.30 + r.x * 0.35));
-  float fill = pow(max(dot(r, normalize(vec3(0.8, -0.45, 0.4))), 0.0), 6.0);
-  float top = pow(max(dot(r, normalize(vec3(0.15, 0.95, 0.35))), 0.0), 16.0);
-  c += vec3(1.55, 1.38, 1.12) * key;
-  c += vec3(0.55, 0.46, 0.34) * strip;
-  c += vec3(0.30, 0.42, 0.62) * fill * 0.85;
-  c += vec3(1.3, 1.22, 1.05) * top;
+vec3 stars(vec2 uv) {
+  vec3 c = vec3(0.0);
+  for (int k = 0; k < 2; k++) {
+    float sc = k == 0 ? 7.0 : 15.0;
+    vec2 g = uv * sc + float(k) * 11.0, id = floor(g);
+    vec2 o = vec2(hash(id + 7.7), hash(id + 1.3)) * 0.6 + 0.2;
+    float d = length(fract(g) - o);
+    c += step(0.86, hash(id + 3.1)) * mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.88, 0.7), hash(id + 5.0)) * smoothstep(k == 0 ? 0.05 : 0.06, 0.0, d) * (k == 0 ? 0.8 : 0.45);
+  }
   return c;
 }
 
-vec4 over(vec4 a, vec4 b) { return vec4(b.rgb * b.a + a.rgb * (1.0 - b.a), b.a + a.a * (1.0 - b.a)); }
+/* pale gold down to ember, on six facets lit from the upper left */
+vec3 gold(vec2 uv) {
+  float v = uv.y / (APO * 1.155);
+  vec3 s = mix(vec3(0.30, 0.060, 0.012), vec3(0.80, 0.33, 0.075), smoothstep(-1.05, -0.05, v));
+  s = mix(s, vec3(1.18, 0.70, 0.27), smoothstep(-0.25, 0.95, v));
+  s = mix(s, vec3(1.50, 1.08, 0.62), smoothstep(0.45, 1.05, v));
+  float f = mod(floor(atan(uv.x, uv.y) / 6.2831853 * 6.0 + 6.0), 6.0);
+  s *= f < 0.5 ? 1.00 : f < 1.5 ? 0.74 : f < 2.5 ? 0.62 : f < 3.5 ? 0.86 : f < 4.5 ? 1.10 : 1.30;
+  return s * (1.0 + 0.05 * (vnoise(vec2(uv.x * 3.0 + uv.y * 260.0, uv.x * 2.0)) - 0.5));
+}
 
 void main() {
   vec2 uv = ((gl_FragCoord.xy + uOff) / uSize) * 2.0 - 1.0;
-  float r = length(uv);
-  float px = 2.0 / uSize;
+  float px = 1.0 / uSize;
+  float hd = sdHex(uv, APO), sd = sdShip(uv);
+  float hex = smoothstep(px, -px, hd), ship = smoothstep(px, -px, sd);
 
-  /* ---- deep space ---- */
-  vec3 col = mix(vec3(0.075, 0.095, 0.210), vec3(0.018, 0.026, 0.070), smoothstep(0.0, 1.35, r));
-  vec2 q = uv * 1.5 + 3.0;
-  float n1 = fbm(q + 1.4 * vec2(fbm(q + 2.0), fbm(q + 9.0)));
-  float n2 = fbm(q * 1.3 + 14.0 + 1.6 * vec2(fbm(q * 1.2 + 5.0), fbm(q + 3.0)));
-  col += vec3(0.46, 0.17, 0.78) * pow(smoothstep(0.42, 0.86, n1), 1.5) * smoothstep(1.7, 0.1, length(uv - vec2(-0.7, 0.75)));
-  col += vec3(0.05, 0.46, 0.66) * pow(smoothstep(0.40, 0.86, n2), 1.5) * smoothstep(1.6, 0.1, length(uv - vec2(0.8, -0.75)));
-  col += vec3(0.60, 0.30, 0.07) * 0.42 * exp(-r * r * 2.6) * (0.35 + 0.65 * n1);
-  for (int k = 0; k < 2; k++) {
-    float sc = k == 0 ? 9.0 : 19.0;
-    vec2 g = uv * sc + float(k) * 11.0, id = floor(g);
-    float h = hash(id + 3.1);
-    vec2 o = vec2(hash(id + 7.7), hash(id + 1.3)) * 0.6 + 0.2;
-    float d = length(fract(g) - o);
-    float s = smoothstep(0.86, 1.0, h);
-    col += s * mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.86, 0.62), hash(id + 5.0)) * (k == 0 ? 1.0 : 0.8) * (smoothstep(0.085, 0.0, d) * 1.3 + 0.20 * smoothstep(0.28, 0.0, d));
-  }
-  vec4 pix = vec4(col, 1.0);
-  if (uMark > 0.5) pix = vec4(0.0);
+  vec3 c = mix(vec3(0.013, 0.018, 0.042), vec3(0.004, 0.006, 0.014), smoothstep(-0.8, 1.0, length(uv - vec2(-0.3, 0.7)) - 0.4));
+  c += stars(uv) * 0.55 * smoothstep(0.05, 0.2, hd);
 
-  vec2 fn; float hd = hexDist(uv, fn);
-  float mid = APO - WID * 0.5;
-  float inner = APO - WID;
+  vec3 g = gold(uv);
+  /* a hair of light along the upper edges */
+  g += HOT * 0.55 * max(dot(normalize(uv), normalize(vec2(-0.35, 0.94))), 0.0) * smoothstep(0.012, 0.0, abs(hd + 0.006));
+  c = mix(c, g, uMark > 0.5 ? 1.0 : hex);
+  vec3 dark = mix(vec3(0.005, 0.007, 0.017), vec3(0.014, 0.019, 0.042), smoothstep(0.6, -0.6, uv.y)) * (uv.x > 0.0 ? 0.6 : 1.35);
+  if (uMark < 0.5) c = mix(c, dark, ship);
 
-  /* shadow the hex throws on the sky, and the glow around it */
-  vec2 fs; float sd = hexDist(uv + vec2(-0.012, 0.045), fs);
-  if (uMark < 0.5) {
-    pix.rgb *= mix(0.16, 1.0, smoothstep(APO - 0.03, APO + 0.20, sd));
-    pix.rgb += vec3(1.0, 0.56, 0.14) * 0.30 * exp(-max(hd - APO, 0.0) * 13.0) * smoothstep(APO - 0.01, APO + 0.01, hd);
-  }
-
-  /* ---- the window: Mecatol against its own sun ---- */
-  float win = smoothstep(px, -px, hd - inner - 0.004);
-  if (win > 0.0) {
-    vec3 w = vec3(0.012, 0.014, 0.034);
-    vec2 sun = vec2(-0.170, 0.205);
-    float ds = length(uv - sun);
-    w += vec3(1.0, 0.50, 0.14) * 0.95 * exp(-ds * 5.6);
-    w += vec3(1.0, 0.86, 0.60) * 0.85 * exp(-ds * 15.0);
-    vec2 pc = uv - vec2(0.038, -0.052);
-    float R = 0.325, pr = length(pc);
-    /* atmosphere, brightest where the sun is behind it */
-    float side = max(dot(normalize(pc), normalize(vec2(-0.62, 0.78))), 0.0);
-    w += vec3(1.0, 0.72, 0.36) * exp(-max(pr - R, 0.0) * 34.0) * (0.10 + 1.25 * pow(side, 2.2)) * step(R, pr);
-    if (pr < R + px) {
-      float z = sqrt(max(R * R - pr * pr, 0.0));
-      vec3 n = vec3(pc, z) / R;
-      vec3 L = normalize(vec3(-0.60, 0.74, 0.12));
-      float lam = max(dot(n, L), 0.0);
-      vec2 sph = vec2(atan(n.x, n.z), asin(clamp(n.y, -1.0, 1.0)));
-      float land = fbm(sph * 2.6 + 4.0), fine = fbm(sph * 11.0);
-      vec3 base = mix(vec3(0.36, 0.15, 0.05), vec3(0.98, 0.62, 0.24), smoothstep(0.30, 0.70, land));
-      base *= 0.72 + 0.56 * fine;
-      vec3 p = base * (lam * 2.0 + 0.030);
-      /* the city that covers the whole world, still lit on the night side */
-      vec2 cg = sph * 34.0;
-      float cell = hash(floor(cg));
-      float dotc = smoothstep(0.46, 0.05, length(fract(cg) - 0.5));
-      float belt = smoothstep(0.42, 0.62, fbm(sph * 3.4 + 21.0));
-      p += vec3(1.0, 0.60, 0.22) * dotc * step(0.50, cell) * belt * smoothstep(0.30, 0.0, lam) * 1.9;
-      float rim = pow(1.0 - n.z, 3.0);
-      p += vec3(1.0, 0.74, 0.40) * rim * (0.10 + 1.9 * pow(side, 1.6));
-      w = mix(w, p, smoothstep(R + px, R - px, pr));
-    }
-    /* the band throws a shadow into the window */
-    w *= mix(0.42, 1.0, smoothstep(0.0, 0.055, inner - hd));
-    pix = over(pix, vec4(w, win));
-  }
-
-  /* ---- the gold: a band with a ridge, two facets on every side ---- */
-  float t = (hd - mid) / (WID * 0.5);             /* -1 inner edge .. 1 outer */
-  float band = smoothstep(px, -px, abs(hd - mid) - WID * 0.5);
-  if (band > 0.0) {
-    float edge = 1.0 - abs(t);
-    /* outer facet leans out, inner facet leans in, a polished flat on top */
-    float flat_ = smoothstep(0.30, 0.24, abs(t));
-    float lean = sign(t) * mix(0.95, 0.0, flat_);
-    vec3 n = normalize(vec3(fn * lean, 1.0));
-    /* a fine engraved line along the middle */
-    float groove = smoothstep(0.075, 0.035, abs(t));
-    n = normalize(n + vec3(fn, 0.0) * groove * sign(t) * -0.9);
-    vec2 tang = vec2(-fn.y, fn.x);
-    float along = dot(uv, tang);
-    n = normalize(n + vec3(tang, 0.0) * (vnoise(vec2(hd * 520.0, along * 5.0)) - 0.5) * 0.045);
-    vec3 V = normalize(vec3(uv * 0.55, -1.7));
-    vec3 rr = reflect(V, n);
-    vec3 env = studio(rr);
-    vec3 F0 = vec3(1.00, 0.625, 0.255);
-    float fres = pow(1.0 - max(-dot(V, n), 0.0), 5.0);
-    vec3 g = env * mix(F0, vec3(1.0), fres);
-    float diff = max(dot(n, normalize(vec3(-0.5, 0.75, 0.55))), 0.0);
-    g += F0 * vec3(0.62, 0.55, 0.42) * (0.10 + 0.66 * diff);
-    /* the sun inside warms the facets that face it */
-    if (t < 0.0) g += vec3(1.0, 0.60, 0.22) * 0.50 * (1.0 - flat_) * pow(max(dot(normalize(uv - vec2(-0.10, 0.13)), fn), 0.0), 1.0) * smoothstep(0.75, 0.2, length(uv - vec2(-0.2, 0.25)));
-    g *= mix(1.0, 0.36, groove);
-    /* knife edges catch the light */
-    float knife = smoothstep(0.045, 0.0, abs(abs(t) - 0.27)) + smoothstep(0.07, 0.0, edge) * 0.55;
-    g += vec3(1.0, 0.86, 0.58) * knife * (0.16 + 0.62 * pow(diff, 1.5));
-    /* mitred corners */
-    float corner = abs(along) - hd * tan(radians(30.0));
-    g *= 1.0 - 0.42 * smoothstep(-0.008, 0.0, corner);
-    pix = over(pix, vec4(g, band));
-  }
-
-  /* ---- bloom where the sun clears the planet, crossing the frame ---- */
-  vec2 fl = uv - vec2(-0.182, 0.222);
-  float fd = length(fl);
-  float star = exp(-abs(fl.x) * 60.0) * exp(-abs(fl.y) * 4.6) + exp(-abs(fl.y) * 60.0) * exp(-abs(fl.x) * 3.4);
-  vec3 bloom = vec3(1.0, 0.90, 0.70) * (1.5 * exp(-fd * fd * 1500.0) + 0.55 * star + 0.40 * exp(-fd * 13.0));
-  pix.rgb += bloom * (uMark > 0.5 ? smoothstep(APO, inner, hd) : 1.0);
-
-  /* filmic curve, a light vignette and dither */
-  vec3 c = pix.rgb;
-  if (uMark < 0.5) c *= 1.0 - 0.32 * smoothstep(0.85, 1.42, r);
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
-  c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 1.22));
+  c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 1.6));
   c += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
-  gl_FragColor = vec4(c * (uMark > 0.5 ? pix.a : 1.0), uMark > 0.5 ? pix.a : 1.0);
+  float a = uMark > 0.5 ? hex * (1.0 - ship) : 1.0;
+  gl_FragColor = vec4(c * a, a);
 }`;
 
 (async () => {

@@ -769,7 +769,7 @@ function makeBattle(W, H) {
    colour of its own. It is painted once at the screen's own resolution, one
    star to a pixel, so it can never look soft or blocky, and it sits on its
    own canvas behind the moving stars and is never redrawn. */
-const WARP_MS = 1500;
+const WARP_MS = 5000;
 function paintDeepSky(cv) {
   const c = cv && cv.getContext && cv.getContext("2d");
   if (!c || !c.createImageData) return;
@@ -1240,8 +1240,8 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
          exactly where it began, so nothing is out of place afterwards. */
       const we = warpAt ? (now - warpAt) / WARP_MS : 1;
       const warping = we < 1;
-      const lap = warping ? we * we * (3 - 2 * we) : 0;
-      const rush = warping ? Math.sin(Math.PI * we) : 0;
+      const lap = warping ? we * we * we * (we * (we * 6 - 15) + 10) : 0;
+      const rush = warping ? Math.pow(Math.sin(Math.PI * we), 2) : 0;
 
       const gain = 1 + 0.3 * heatEased;
       const twAmp = 0.22 + 0.16 * heatEased;
@@ -1269,11 +1269,14 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
           col = `rgba(${Math.round(214 + 14 * heatEased)},${Math.round(226 - 14 * heatEased)},${Math.round(246 - 34 * heatEased)},${a})`;
         }
         const sz = s.size + (s.ember ? heatEased * 0.4 : 0);
-        if (rush > 0.04) {
-          /* a streak behind it, longer the further out and the faster */
-          const tail = Math.max(0, sr - rush * (26 + sr * 0.34));
-          ctx.globalAlpha = Math.min(1, sr / (R * 0.12)) * (0.35 + 0.65 * rush);
+        /* a short trail while it travels, growing out of the star itself and
+           shrinking back into it, so there is no moment where it switches */
+        const trail = rush * (3 + sr * 0.05);
+        if (trail > 1) {
+          const tail = Math.max(0, sr - trail);
+          ctx.globalAlpha = 1 - rush * (1 - Math.min(1, sr / (R * 0.16)));
           ctx.strokeStyle = col;
+          ctx.lineCap = "round";
           ctx.lineWidth = Math.max(0.8, sz * 0.9);
           ctx.beginPath();
           ctx.moveTo(cx + Math.cos(th) * tail, cy + Math.sin(th) * tail * 0.62);
@@ -1304,7 +1307,11 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
       /* behind a modal's veil a third of the frames is plenty, and it leaves
          the GPU to the blur */
       if (Stage.veils > 0 && (skip = (skip + 1) % 3)) { raf = requestAnimationFrame(frame); return; }
-      if (Stage.warp !== warpSeen) { warpSeen = Stage.warp; warpAt = now; }
+      if (Stage.warp !== warpSeen) {
+        /* asked again while still travelling: carry on, never start over */
+        warpSeen = Stage.warp;
+        if (!warpAt || now - warpAt >= WARP_MS) warpAt = now;
+      }
       const raw = last ? Math.min(64, now - last) : 16;
       last = now;
 
@@ -2194,13 +2201,16 @@ function GlobalStyle() {
 .ti4-kenburns { animation: ti4-kenburns 24s ease-in-out infinite alternate; }
 @keyframes ti4-kenburns { from { transform: scale(1.02) translateY(0); } to { transform: scale(1.1) translateY(-3%); } }
 
-/* ---------- the phase curtain ---------- */
-.ti4-curtain { animation: ti4-curtain 2300ms var(--e-inout) both; }
-@keyframes ti4-curtain { 0% { opacity: 0; } 12% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
-.ti4-curtain-line { animation: ti4-curtain-line 1100ms var(--e-out) 80ms both; }
+/* ---------- the phase curtain ----------
+   One slow push in, the whole way through. Nothing here ever turns round. */
+.ti4-curtain { animation: ti4-curtain 2750ms linear both; }
+@keyframes ti4-curtain { 0% { opacity: 0; } 30% { opacity: 1; } 66% { opacity: 1; } 100% { opacity: 0; } }
+.ti4-curtain-push { animation: ti4-curtain-push 2900ms cubic-bezier(.25,.4,.6,.9) both; }
+@keyframes ti4-curtain-push { from { transform: scale(.965); } to { transform: scale(1.03); } }
+.ti4-horizon { animation: ti4-horizon 2900ms cubic-bezier(.2,.5,.5,1) both; }
+@keyframes ti4-horizon { from { transform: translateY(9%); } to { transform: none; } }
+.ti4-curtain-line { animation: ti4-curtain-line 1900ms cubic-bezier(.2,.6,.2,1) 260ms both; }
 @keyframes ti4-curtain-line { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
-.ti4-curtain-title { letter-spacing: .12em; animation: ti4-curtain-title 1100ms var(--e-out) 120ms both; }
-@keyframes ti4-curtain-title { from { opacity: 0; transform: scale(1.12); } to { opacity: 1; transform: none; } }
 
 /* ---------- the draft reveal ---------- */
 .ti4-reveal-veil { animation: ti4-fade 460ms ease-out 180ms both; }
@@ -2279,28 +2289,17 @@ function GlobalStyle() {
 ::view-transition-group(screen) { animation-duration: 560ms; }
 /* The curtain announces the change, so it has to sit above it. Left in the
    root it was painted underneath the incoming screen. */
-::view-transition-group(curtain) { z-index: 5; animation: none; }
-::view-transition-new(curtain) { animation: none; }
-::view-transition-old(curtain) { display: none; }
 html[data-nav="forward"]::view-transition-old(screen) { animation: ti4-vt-out-fwd 300ms cubic-bezier(.4,0,1,1) both; }
 html[data-nav="forward"]::view-transition-new(screen) { animation: ti4-vt-in-fwd 560ms var(--e-out) 70ms both; }
 html[data-nav="back"]::view-transition-old(screen) { animation: ti4-vt-out-back 300ms cubic-bezier(.4,0,1,1) both; }
 html[data-nav="back"]::view-transition-new(screen) { animation: ti4-vt-in-back 560ms var(--e-out) 70ms both; }
-/* Between phases the top bar must not stir: it is taken out of the picture and
-   only the phase beneath it changes, one out, the other in. */
-html[data-nav="phase"] .ti4-phase { view-transition-name: phase; }
-html[data-nav="phase"]::view-transition-group(screen), html[data-nav="phase"]::view-transition-group(phase) { animation: none; }
-html[data-nav="phase"]::view-transition-old(screen) { display: none; }
-html[data-nav="phase"]::view-transition-new(screen) { animation: none; }
-html[data-nav="phase"]::view-transition-old(phase) { animation: ti4-vt-fade-out 240ms ease-in both; }
-html[data-nav="phase"]::view-transition-new(phase) { animation: ti4-vt-in-phase 620ms var(--e-out) 200ms both; }
-@keyframes ti4-vt-in-phase { from { opacity: 0; transform: translateY(12px); } }
 html[data-nav="fade"]::view-transition-old(screen) { animation: ti4-vt-fade-out 200ms ease-in both; }
 html[data-nav="fade"]::view-transition-new(screen) { animation: none; }
-@keyframes ti4-vt-out-fwd { to { opacity: 0; transform: scale(.95); } }
-@keyframes ti4-vt-in-fwd { from { opacity: 0; transform: scale(1.04); } }
-@keyframes ti4-vt-out-back { to { opacity: 0; transform: scale(1.04); } }
-@keyframes ti4-vt-in-back { from { opacity: 0; transform: scale(.95); } }
+/* Going forward, everything comes towards you; going back, it recedes. */
+@keyframes ti4-vt-out-fwd { to { opacity: 0; transform: scale(1.025); } }
+@keyframes ti4-vt-in-fwd { from { opacity: 0; transform: scale(.975); } }
+@keyframes ti4-vt-out-back { to { opacity: 0; transform: scale(.975); } }
+@keyframes ti4-vt-in-back { from { opacity: 0; transform: scale(1.025); } }
 @keyframes ti4-vt-fade-out { to { opacity: 0; } }
 /* Without View Transitions a new screen still rises in. */
 .ti4-screen-in { animation: ti4-in 560ms var(--e-out) both; }
@@ -2312,7 +2311,7 @@ html[data-nav="fade"]::view-transition-new(screen) { animation: none; }
   .ti4-roll-up, .ti4-roll-down, .ti4-splash-band, .ti4-splash-icon, .ti4-splash-text,
   .ti4-rise, .ti4-toast, .ti4-pop, .ti4-in, .ti4-in-scale, .ti4-in-left, .ti4-in-fade, .ti4-deal, .ti4-num-pop,
   .ti4-veil, .ti4-modal, .ti4-check-on, .ti4-seat-on, .ti4-art-in, .ti4-card-enter, .ti4-card-flip, .ti4-stamp,
-  .ti4-name-in, .ti4-late, .ti4-locked-stamp, .ti4-screen-in, .ti4-curtain-line, .ti4-curtain-title { animation-duration: 1ms; animation-delay: 0ms; }
+  .ti4-name-in, .ti4-late, .ti4-locked-stamp, .ti4-screen-in, .ti4-curtain-line, .ti4-curtain-push, .ti4-horizon { animation-duration: 1ms; animation-delay: 0ms; }
   .ti4-tick path { animation: none; stroke-dashoffset: 0; }
   .ti4-draw, .ti4-grow { animation: none; }
   .ti4-rays, .ti4-foil, .ti4-flash, .ti4-spark, .ti4-shock, .ti4-stamp-ring, .ti4-confetti, .ti4-ripple { display: none; }
@@ -2330,6 +2329,11 @@ const VT_SUPPORTED = typeof document !== "undefined" && typeof document.startVie
 const reducedMotion = () =>
   typeof window !== "undefined" && typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* The journey between phases. Long enough to feel like distance; a tap on the
+   title cuts it short. */
+const VOYAGE = { out: 650, hold: 2550, in: 1200 };
+const CAN_TRAVEL = typeof Element !== "undefined" && typeof Element.prototype.animate === "function";
 
 /* Change screens inside a View Transition when the browser has them: the
    update is flushed synchronously so the browser can snapshot either side.
@@ -6414,27 +6418,52 @@ const CURTAIN_SUB = {
   status: "Score, refresh and ready",
   agenda: "The Galactic Council convenes",
 };
-function PhaseCurtain({ round, phase, fresh, first }) {
+function PhaseCurtain({ round, phase, fresh, first, alone }) {
+  const { w } = useViewport();
+  const at = Object.keys(PHASE_LABEL).indexOf(phase);
+  const size = Math.round(clamp(w * 0.066, 31, 84));
+  const line = { height: 1, width: `min(${size * 8}px, 78vw)`, background: `linear-gradient(90deg, transparent, ${T.amber}, transparent)` };
   return (
     <div
       className="ti4-curtain"
       aria-hidden="true"
       style={{
-        position: "fixed", left: 0, right: 0, top: "50%", transform: "translateY(-50%)", zIndex: 70, pointerEvents: "none",
-        viewTransitionName: "curtain",
-        padding: "58px 20px 60px", textAlign: "center",
-        background: "linear-gradient(180deg, rgba(4,6,13,0) 0%, rgba(4,6,13,0.95) 22%, rgba(4,6,13,0.95) 78%, rgba(4,6,13,0) 100%)",
+        position: "fixed", inset: 0, zIndex: 70, pointerEvents: "none", overflow: "hidden",
+        display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center",
+        /* with no journey before it the board is still there, so it needs a ground */
+        background: alone ? undefined : "linear-gradient(180deg, transparent 24%, rgba(4,6,13,0.95) 38%, rgba(4,6,13,0.95) 62%, transparent 76%)",
       }}
     >
-      <div className="ti4-curtain-line" style={{ height: 1, width: "min(560px, 80vw)", margin: "0 auto 18px", background: `linear-gradient(90deg, transparent, ${T.amber}, transparent)` }} />
-      <Eyebrow style={{ color: T.amber, letterSpacing: "0.5em" }}>{fresh ? `Round ${round} begins` : `Round ${round}`}</Eyebrow>
-      <div className="ti4-curtain-title" style={{ marginTop: 10 }}>
-        <GoldTitle size={44} style={{ letterSpacing: "inherit" }}>{(PHASE_LABEL[phase] || "").toUpperCase()} PHASE</GoldTitle>
+      {alone && <Horizon at={at} />}
+      {/* the stars pass behind the words, not through them */}
+      {alone && <div style={{ position: "absolute", left: "50%", top: "43%", width: size * 14, height: size * 6.4, transform: "translate(-50%, -50%)", background: "radial-gradient(closest-side, rgba(4,6,13,0.94) 0%, rgba(4,6,13,0.86) 45%, rgba(4,6,13,0) 100%)" }} />}
+      <div className="ti4-curtain-push" style={{ position: "relative", padding: "0 20px", marginTop: alone ? "-7vh" : 0 }}>
+        <Eyebrow style={{ color: T.amber, letterSpacing: "0.5em", textIndent: "0.5em", fontSize: 13 }}>{fresh ? `Round ${round} begins` : `Round ${round}`}</Eyebrow>
+        <GoldTitle size={size} style={{ letterSpacing: "0.1em", textIndent: "0.1em", margin: "20px 0 22px", filter: "none" }}>{(PHASE_LABEL[phase] || "").toUpperCase()} PHASE</GoldTitle>
+        <div className="ti4-curtain-line" style={{ ...line, margin: "0 auto" }} />
+        <div style={{ fontFamily: BODY, fontSize: w < NARROW ? 12 : 15, letterSpacing: "0.22em", textIndent: "0.22em", textTransform: "uppercase", color: T.dim, marginTop: 20 }}>
+          {phase === "action" && first ? `${first.name} opens` : CURTAIN_SUB[phase]}
+        </div>
       </div>
-      <div className="ti4-in" style={{ "--d": "420ms", fontFamily: BODY, fontSize: 12.5, letterSpacing: "0.22em", textTransform: "uppercase", color: T.dim, marginTop: 12 }}>
-        {phase === "action" && first ? `${first.name} opens` : CURTAIN_SUB[phase]}
-      </div>
-      <div className="ti4-curtain-line" style={{ height: 1, width: "min(560px, 80vw)", margin: "18px auto 0", background: `linear-gradient(90deg, transparent, ${T.amber}, transparent)` }} />
+    </div>
+  );
+}
+
+/* The world the council fights over, from low orbit. The sun stands further
+   along its edge with every phase, so a round is a day: dawn over strategy,
+   dusk over the agenda. */
+function Horizon({ at }) {
+  const sun = 20 + at * 20;
+  const R = "150vmax", top = "62%";
+  const ring = (a, b) => `radial-gradient(circle at 50% calc(${top} + ${R}), transparent calc(${R} - ${a}px), #000 ${R}, transparent calc(${R} + ${b}px))`;
+  const lit = (rx, ry, inner, c) => `radial-gradient(${rx} ${ry} at ${sun}% ${top}, ${inner}, ${c} 45%, transparent 100%)`;
+  const fill = { position: "absolute", inset: 0 };
+  return (
+    <div className="ti4-horizon" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "72%" }}>
+      <div style={{ ...fill, background: lit("max(46vw, 420px)", "50%", "rgba(226,150,72,0.30)", "rgba(120,70,44,0.10)") }} />
+      <div style={{ ...fill, background: `radial-gradient(circle at 50% calc(${top} + ${R}), #03050b calc(${R} - 1px), transparent ${R})` }} />
+      <div style={{ ...fill, background: lit("max(62vw, 520px)", "120%", "rgba(236,170,96,0.55)", "rgba(110,84,86,0.22)"), WebkitMaskImage: ring(46, 1), maskImage: ring(46, 1) }} />
+      <div style={{ ...fill, background: lit("max(58vw, 480px)", "120%", "#fff3dc", "rgba(224,160,88,0.75)"), WebkitMaskImage: ring(2, 2), maskImage: ring(2, 2) }} />
     </div>
   );
 }
@@ -6533,9 +6562,51 @@ export default function Extracomputer() {
   /* Moving between whole screens goes through a View Transition. */
   const go = useCallback((next, kind = "forward") => transition(() => setMode(next), kind), []);
 
-  /* Phase and round changes play through the same transition and raise the
-     curtain announcing the new phase. Undo and redo stay quiet: they are
-     corrections, not news. */
+  /* A phase or round change is a short journey, one thing at a time: what is
+     on the table fades out, the title stands alone over the horizon, and the
+     new phase fades in. `voyage` is where we are in it. The change itself
+     happens while nothing is showing, so there is nothing to see jump. Undo
+     and redo stay quiet: they are corrections, not news. */
+  const [voyage, setVoyage] = useState(null);        // { step: out | hold | in, whole }
+  const pending = useRef(null);
+  const voyageTimer = useRef(null);
+  const arrive = useCallback(() => {
+    clearTimeout(voyageTimer.current);
+    setVoyage((v) => (v ? { ...v, step: "in" } : v));
+    voyageTimer.current = setTimeout(() => setVoyage(null), VOYAGE.in + 60);
+  }, []);
+  const depart = useCallback(() => {
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    clearTimeout(voyageTimer.current);
+    p.update();
+    setVoyage({ step: "hold", whole: p.whole });
+    voyageTimer.current = setTimeout(arrive, VOYAGE.hold);
+  }, [arrive]);
+  const travel = useCallback((update, whole = false) => {
+    if (pending.current) return;                     // a second tap on the same button
+    jump();
+    if (!CAN_TRAVEL || reducedMotion()) { update(); return; }
+    pending.current = { update, whole };
+    setVoyage({ step: "out", whole });
+    clearTimeout(voyageTimer.current);
+    voyageTimer.current = setTimeout(depart, VOYAGE.out);
+  }, [depart]);
+  /* called off before it left: put the table back */
+  const callOff = useCallback(() => {
+    if (!pending.current) return false;
+    pending.current = null;
+    arrive();
+    return true;
+  }, [arrive]);
+  const skipTitle = () => { setCurtain(null); arrive(); };
+  const veil = (mine) => (!voyage || voyage.whole !== mine ? null : {
+    opacity: voyage.step === "in" ? 1 : 0,
+    transition: voyage.step === "hold" ? "none" : `opacity ${VOYAGE[voyage.step]}ms cubic-bezier(.4,0,.5,1)`,
+    pointerEvents: voyage.step === "in" ? undefined : "none",
+  });
+
   const liveState = useRef(state);
   liveState.current = state;
   const [splash, setSplash] = useState(null);
@@ -6543,11 +6614,12 @@ export default function Extracomputer() {
   const [pulse, setPulse] = useState(null);
   const vdispatch = useCallback((action) => {
     if (PHASE_ACTIONS.has(action.type)) {
-      jump();
       setSplash(null);
-      transition(() => dispatch(action), action.type === "END_GAME" ? "forward" : "phase");
+      if (action.type === "END_GAME") { callOff(); jump(); transition(() => dispatch(action), "forward"); }
+      else travel(() => dispatch(action));
       return;
     }
+    depart();                                        // anything else waits its turn behind it
     if (action.type === "TAKE_ACTION" && action.cardN) {
       const st = liveState.current;
       const who = initiativeOrder(st)[st.activeIndex];
@@ -6560,7 +6632,7 @@ export default function Extracomputer() {
       }
     }
     dispatch(action);
-  }, [dispatch]);
+  }, [dispatch, travel, depart, callOff]);
   const [curtain, setCurtain] = useState(null);
   const lastPhase = useRef(null);
   useEffect(() => {
@@ -6569,10 +6641,10 @@ export default function Extracomputer() {
     lastPhase.current = key;
     if (!prev || prev === key) return;
     /* an undone phase change takes its announcement with it */
-    if (steppingBack() || state.stage !== "playing" || mode !== "game") { setCurtain(null); return; }
+    if (steppingBack() || state.stage !== "playing" || mode !== "game") { setCurtain(null); clearTimeout(voyageTimer.current); setVoyage(null); return; }
     const prevRound = Number(prev.split("|")[1]);
-    setCurtain({ id: key + Date.now(), round: state.round, phase: state.phase, fresh: state.round !== prevRound || !prev.startsWith("playing") });
-    const t = setTimeout(() => setCurtain(null), 2400);
+    setCurtain({ id: key + Date.now(), round: state.round, phase: state.phase, fresh: state.round !== prevRound || !prev.startsWith("playing"), alone: CAN_TRAVEL && !reducedMotion() });
+    const t = setTimeout(() => setCurtain(null), 2800);
     return () => clearTimeout(t);
   }, [state.stage, state.round, state.phase, mode]);
 
@@ -6704,7 +6776,7 @@ export default function Extracomputer() {
     };
   }, [mode, state.stage]);
 
-  const doUndo = useCallback(() => { Stage.back = Date.now(); setSplash(null); const l = undo(); if (l) say(`Undone — ${l}`); }, [undo, say]);
+  const doUndo = useCallback(() => { if (callOff()) return; Stage.back = Date.now(); setSplash(null); const l = undo(); if (l) say(`Undone — ${l}`); }, [undo, say, callOff]);
   const doRedo = useCallback(() => { Stage.back = Date.now(); setSplash(null); const l = redo(); if (l) say(`Redone — ${l}`); }, [redo, say]);
 
   useEffect(() => {
@@ -6796,7 +6868,7 @@ export default function Extracomputer() {
       <Setup
         prefill={prefill}
         onExit={goHome}
-        onStart={(cfg) => { jump(); transition(() => { setPrefill(null); dispatch({ type: "START_GAME", ...cfg }); }, "forward"); }}
+        onStart={(cfg) => travel(() => { setPrefill(null); dispatch({ type: "START_GAME", ...cfg }); }, true)}
       />
     );
   } else if (state.stage === "ended") {
@@ -6836,11 +6908,14 @@ export default function Extracomputer() {
           </div>
         )}
 
-        <div key={state.phase + state.round} className={VT_SUPPORTED ? "ti4-phase" : "ti4-phase ti4-rise"} style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, position: "relative", zIndex: 2 }}>
-          {state.phase === "strategy" && <StrategyPhase state={state} dispatch={vdispatch} />}
-          {state.phase === "action" && <ActionPhase state={state} dispatch={vdispatch} clock={clock} />}
-          {state.phase === "status" && <StatusPhase state={state} dispatch={vdispatch} />}
-          {state.phase === "agenda" && state.agenda && <AgendaPhase state={state} dispatch={vdispatch} />}
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, position: "relative", zIndex: 2 }}>
+          <div key={state.phase + state.round} className="ti4-phase" style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, ...veil(false) }}>
+            {state.phase === "strategy" && <StrategyPhase state={state} dispatch={vdispatch} />}
+            {state.phase === "action" && <ActionPhase state={state} dispatch={vdispatch} clock={clock} />}
+            {state.phase === "status" && <StatusPhase state={state} dispatch={vdispatch} />}
+            {state.phase === "agenda" && state.agenda && <AgendaPhase state={state} dispatch={vdispatch} />}
+          </div>
+          {voyage && voyage.step === "hold" && <div onPointerDown={skipTitle} style={{ position: "absolute", inset: 0, pointerEvents: "auto" }} />}
         </div>
 
         <ScoresPanel
@@ -6879,7 +6954,7 @@ export default function Extracomputer() {
       <div
         key={mode === "game" ? `game-${state.stage}` : mode}
         className={VT_SUPPORTED ? undefined : "ti4-screen-in"}
-        style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", position: "relative", viewTransitionName: "screen" }}
+        style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", position: "relative", viewTransitionName: "screen", ...veil(true) }}
       >
         {body}
       </div>
