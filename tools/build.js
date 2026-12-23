@@ -11,6 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+const crypto = require("crypto");
 const { execSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -70,7 +71,13 @@ const inline = (dir) => {
 const art = inline("art");
 const icons = inline("icons");
 const fonts = inline("fonts");
+const mark = inline("brand").mark;
+if (!mark) throw new Error("assets/brand/mark.webp missing — run node tools/icon.js");
+/* The icon's address changes with its content, so a re-added tile never
+   picks up the last one from a cache. */
+const iconV = crypto.createHash("sha1").update(fs.readFileSync(path.join(ROOT, "icon.png"))).digest("hex").slice(0, 8);
 const assetJs =
+  `var BRAND_MARK = ${JSON.stringify(mark)};\n` +
   `var FACTION_ART = ${JSON.stringify(art)};\n` +
   `var FACTION_ICON = ${JSON.stringify(icons)};\n`;
 
@@ -90,6 +97,12 @@ const fontCss = FACES.map(([family, key, weight]) => {
 
 let app = fs.readFileSync(path.join(tmp, "app.js"), "utf8").replace(/^"use strict";\s*/, "");
 app = assetJs + app;
+/* tsc emits something even for source it cannot parse. Never ship that. */
+try { new (require("vm").Script)(app, { filename: "app.compiled.js" }); }
+catch (e) {
+  console.error("BUILD FAILED: src/app.jsx does not parse, index.html left alone\n" + e.stack.split("\n").slice(0, 4).join("\n"));
+  process.exit(1);
+}
 fs.writeFileSync(path.join(ROOT, "tools", "app.compiled.js"), app);   // used by the tests
 fs.rmSync(tmp, { recursive: true, force: true });
 
@@ -109,20 +122,26 @@ const html = `<!DOCTYPE html>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Extracomputer">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="apple-touch-icon" sizes="180x180" href="icon.png">
-<link rel="icon" type="image/png" sizes="32x32" href="icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon.png?v=${iconV}">
+<link rel="icon" type="image/png" sizes="180x180" href="icon.png?v=${iconV}">
 <style>
 ${fontCss}
   html, body { margin: 0; padding: 0; height: 100%; background: #04060d; overscroll-behavior: none; }
   body { -webkit-text-size-adjust: 100%; }
-  #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-          color: #8a6d2e; font: 600 11px/1 -apple-system, system-ui, sans-serif;
-          letter-spacing: .34em; text-transform: uppercase; }
+  /* The first thing seen: Mecatol waking up. Once the app has drawn itself
+     underneath, the camera flies through the hex. It never takes a tap, so
+     it costs nobody any time. */
+  #boot { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+          background: #04060d; pointer-events: none; color: #b39350; font: 600 11px/1 -apple-system, system-ui, sans-serif;
+          letter-spacing: .34em; text-transform: uppercase; text-indent: .34em; }
+  #boot img { width: 150px; height: 150px; animation: boot-in 700ms cubic-bezier(.16,1,.3,1) both; }
+  @keyframes boot-in { from { opacity: 0; transform: scale(.82); } }
+  @media (prefers-reduced-motion: reduce) { #boot img { animation: none; } }
 </style>
 </head>
 <body>
 <div id="root"></div>
-<div id="boot">Extracomputer</div>
+<div id="boot"><img src="${mark}" alt=""><span>Extracomputer</span></div>
 
 <script>
 /* Persistence. Inside Claude the host provides window.storage; standalone
@@ -154,9 +173,11 @@ ${fontCss}
 (function () {
   try {
     var m = { name: "Extracomputer", short_name: "Extracomputer", display: "standalone",
-              background_color: "#04060d", theme_color: "#04060d", start_url: ".", scope: ".",
+              background_color: "#04060d", theme_color: "#04060d", start_url: location.href.split(/[?#]/)[0], scope: new URL(".", location.href).href,
               orientation: "any",
-              icons: [{ src: "icon.png", sizes: "180x180", type: "image/png", purpose: "any" }] };
+              icons: [{ src: new URL("icon.png?v=${iconV}", location.href).href, sizes: "180x180", type: "image/png" },
+                      { src: new URL("icon-512.png?v=${iconV}", location.href).href, sizes: "512x512", type: "image/png", purpose: "any" },
+                      { src: new URL("icon-512.png?v=${iconV}", location.href).href, sizes: "512x512", type: "image/png", purpose: "maskable" }] };
     var l = document.createElement("link");
     l.rel = "manifest";
     l.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: "application/manifest+json" }));
@@ -172,9 +193,21 @@ ${app}
 var boot = document.getElementById("boot");
 try {
   ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(Extracomputer));
-  if (boot) boot.remove();
+  if (boot) {
+    /* Two frames, so the app is on screen underneath; then hold until the
+       mark has had half a second, which a slow start has already spent. */
+    var lift = function () {
+      var still = !boot.animate || matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (still) { boot.remove(); return; }
+      boot.children[1].animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" });
+      boot.children[0].animate([{ transform: "scale(1)" }, { transform: "scale(9)" }], { duration: 760, easing: "cubic-bezier(.7,0,.84,.3)", fill: "forwards" });
+      boot.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { duration: 760, fill: "forwards" }).onfinish = function () { boot.remove(); };
+      setTimeout(function () { boot.remove(); }, 1500);
+    };
+    requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(lift, Math.max(0, 520 - performance.now())); }); });
+  }
 } catch (err) {
-  if (boot) boot.textContent = "Failed to start: " + err.message;
+  if (boot) { boot.className = ""; boot.textContent = "Failed to start: " + err.message; }
   throw err;
 }
 </script>

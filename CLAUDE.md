@@ -10,15 +10,19 @@ Live at https://joakimca.github.io/ti4/ via GitHub Pages from `main`.
 ```
 src/app.jsx       the only source file. Edit this.
 index.html        BUILD OUTPUT — never hand-edit, it is regenerated
-icon.png          app icon (Mecatol Rex and its first ring of tiles)
+icon.png          app icon (Mecatol Rex, backlit in a gold hex) — generated
+icon-512.png      the same for the web manifest — generated
 assets/           faction art, faction icons, webfonts — generated, committed
+assets/brand/     the hex mark on its own, transparent — generated
 assets/src/te/    Thunder's Edge art panels, the one hand-supplied source
 vendor/           React 18 UMD, inlined into index.html at build time
 tools/build.js    src/app.jsx + assets/ -> index.html
 tools/assets.py   rebuilds assets/ from their sources (read its header)
 tools/test.js     runs every scenario
 tools/scenarios/  the test suite
-tools/shots.py    walks every screen in real Chrome and saves screenshots
+tools/icon.js     renders the icon and the mark from one fragment shader
+tools/shots.js    walks every screen in real Chrome and saves screenshots
+tools/audit.js    measures touch targets and overflow in real Chrome
 tools/snapshot.js dumps a battle frame as JSON
 tools/preview.py  draws that frame, to judge battle mode without a browser
 ```
@@ -28,15 +32,18 @@ tools/preview.py  draws that frame, to judge battle mode without a browser
 ```
 node tools/build.js           # regenerate index.html
 node tools/build.js --check   # fail if index.html is stale, write nothing
-node tools/test.js            # all scenarios (~136 assertions)
+node tools/test.js            # all scenarios (~144 assertions)
 node tools/test.js ring dial  # just those
-python3 tools/shots.py        # screenshots to /tmp/ti4-shots (--portrait)
+node tools/shots.js           # screenshots to /tmp/ti4-shots
+                              #   --portrait --phone --draft --game --out DIR
+node tools/audit.js           # 44px targets and overflow, phone and both iPads
+node tools/icon.js            # re-render the icon (only when changing it)
 ```
 
-Chrome and Playwright are in the sandbox, so `shots.py` is the way to look
+Chrome and Playwright are in the sandbox, so `shots.js` is the way to look
 at what you built: it runs the real page, animations and all, and prints any
 console error. Read the PNGs it writes. Timing a still at a given millisecond
-of an animation needs a small script of your own; `shots.py` shows the shape.
+of an animation needs a small script of your own; `shots.js` shows the shape.
 
 `index.html` is committed because GitHub Pages serves it directly. **Always
 rebuild and commit it alongside any `src/app.jsx` change**, or the deployed
@@ -120,6 +127,16 @@ Don't undo these without reading the reasoning.
 - **Starting a new game archives whatever it replaces**, marked unfinished so
   it counts toward time at the table but credits nobody with a win.
 
+- **A tie on points goes to initiative order** (`standings`), in the summary
+  and the archive alike. It used to go to whoever had spent the least time.
+- **The phone is a layout, not a squeeze.** Under `NARROW` (640px) grids
+  collapse, the top bar takes two rows, and under 520px the ring gives way to
+  a banner and a turn-order list. `tools/audit.js` holds 393px.
+- **Each stage of the draft keys its scroll container.** Unkeyed, React reuses
+  the node and the dial opens scrolled out of view on a small screen.
+- **The icon is full bleed**: iOS rounds the corners itself. The build stamps
+  its URL with a content hash so a new one is actually fetched.
+
 ## Motion
 
 The brief was premium and smooth. The rules that keep it that way:
@@ -154,6 +171,25 @@ The brief was premium and smooth. The rules that keep it that way:
 - **The dial** pulls back before the throw, flickers each passing faction's
   icon through the hub, fades labels with speed, and flicks the needle on
   every slice boundary like a prize-wheel pawl.
+- **The galaxy has a painted nebula** (`nebula()`), computed once just after
+  first paint and drawn as a bitmap from then on. A cold and a hot version of
+  the same clouds cross-fade as the game goes on. Behind a modal it skips
+  frames (`Stage.veils`).
+- **Starting a game and changing phase is a jump** (`jump()`): the stars run
+  exactly one lap, so they end where they began and nothing has to settle.
+- **The curtain has its own View Transition name** and sits above the screen
+  layer. Without it the incoming screen paints over the banner.
+- **The turn travels.** A comet runs the ring from the last player to the next,
+  and the seat lights as it lands (the ~450ms delay on `ti4-seat-on` and
+  `ti4-shock-land` is that flight; change them together).
+- **Things go where they went**: a picked strategy card is claimed by the
+  player's crest flying to it (`fly`), numbers roll (`Roll`), and the status
+  phase races the crests along the points track (`Race`).
+- **A played strategy card is called out** (`CardSplash`) so the table knows
+  to answer with the secondary. Not for Politics, which opens its own dialog,
+  and never on undo (`steppingBack`).
+- **The boot splash** is plain HTML and CSS in `tools/build.js`, up before the
+  script parses. It never takes a tap and is gone inside 1.5s.
 - **Sound is the draft's only**: synthesised ticks and a reveal chord, an
   `ambient` audio session so the silent switch mutes it, and a toggle on the
   dial screen remembered per device.
@@ -172,6 +208,6 @@ standalone web apps hard and will not refetch on its own.
 
 Nothing here has been tested on a real iOS device from this sandbox. Layout,
 geometry and logic are verified headlessly, and look and motion in desktop
-Chrome via `shots.py`; frame rate on the iPad, the Add to Home Screen flow,
+Chrome via `shots.js`; frame rate on the iPad, the Add to Home Screen flow,
 the wake lock inside the standalone shell, View Transitions (needs iPadOS 18),
 the 3D card flip, and Web Audio's behaviour with the silent switch are not.

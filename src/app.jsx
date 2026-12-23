@@ -17,11 +17,12 @@ const T = {
   edge: "rgba(201,162,75,0.16)",
   edgeUp: "rgba(201,162,75,0.36)",
   ice: "#eae5d6",
-  dim: "#8b93a7",
-  faint: "#5c6478",
+  dim: "#a3abbe",
+  faint: "#7a839b",
   amber: "#c9a24b",
   amberHi: "#e9d191",
   amberLo: "#8a6d2e",
+  label: "#b39350",
   energy: "#46d6e6",
   danger: "#d97a6a",
   warn: "#d8b45a",
@@ -100,6 +101,25 @@ const STRATEGIES = [
   { n: 8, name: "Imperial", hex: "#a95fd2" },
 ];
 
+/* One line mark per card, drawn for this app in a 60-unit box. */
+const STRATEGY_MARK = {
+  1: <><path d="M10 42 7 19l12 9L30 11l11 17 12-9-3 23Z" /><path d="M13 50h34" /></>,
+  2: <><circle cx="22" cy="30" r="13" /><circle cx="38" cy="30" r="13" /><path d="M30 6v7M30 47v7" /></>,
+  3: <><path d="M8 22 30 9l22 13Z" /><path d="M15 27v17M25 27v17M35 27v17M45 27v17" /><path d="M9 50h42" /></>,
+  4: <><path d="M30 8 50 19.500v21L30 52 10 40.500v-21Z" /><path d="M30 30v22M30 30 10 19.500M30 30l20-10.500" /></>,
+  5: <><path d="M9 22h36M36 12l10 10-10 10" /><path d="M51 40H15M24 30 14 40l10 10" /></>,
+  6: <><path d="M30 6 41 30l-4 16-7-6-7 6-4-16Z" /><path d="M41 30l10 12-14-1M19 30 9 42l14-1" /></>,
+  7: <><ellipse cx="30" cy="30" rx="23" ry="9" /><ellipse cx="30" cy="30" rx="23" ry="9" transform="rotate(60 30 30)" /><ellipse cx="30" cy="30" rx="23" ry="9" transform="rotate(120 30 30)" /><circle cx="30" cy="30" r="3" fill="currentColor" /></>,
+  8: <><path d="M30 6 51 18v24L30 54 9 42V18Z" /><path d="M30 17l3.800 8.700 9.400.9-7.100 6.300 2.100 9.300-8.200-4.900-8.200 4.900 2.100-9.300-7.100-6.300 9.400-.9Z" /></>,
+};
+function StrategyMark({ n, size = 40, color, width = 2.6, style, className }) {
+  return (
+    <svg viewBox="0 0 60 60" width={size} height={size} className={className} style={{ display: "block", flex: "none", color, overflow: "visible", ...style }} aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">{STRATEGY_MARK[n]}</g>
+    </svg>
+  );
+}
+
 /* ---------- checklists ---------- */
 const STATUS_STEPS = [
   "Score 1 public and/or 1 secret objective",
@@ -161,17 +181,20 @@ function blobify(map) {
 const FICON = blobify(typeof FACTION_ICON !== "undefined" ? FACTION_ICON : {});
 const FART = blobify(typeof FACTION_ART !== "undefined" ? FACTION_ART : {});
 const ART_RATIO = 520 / 808;
+/* Mecatol in its gold hex: the app icon, cut out. Rendered by tools/icon.js. */
+const MARK = blobify(typeof BRAND_MARK !== "undefined" ? { mark: BRAND_MARK } : {}).mark;
 
 /* Decoded copies for the dial, which draws on a canvas. Created lazily so a
    headless test never constructs an Image. */
 const ICON_IMG = {};
 function iconImage(id, onload) {
-  if (typeof Image === "undefined" || !FICON[id]) return null;
+  const src = id === "mark" ? MARK : FICON[id];
+  if (typeof Image === "undefined" || !src) return null;
   let im = ICON_IMG[id];
   if (!im) {
     im = new Image();
     im.decoding = "async";
-    im.src = FICON[id];
+    im.src = src;
     ICON_IMG[id] = im;
   }
   if (!(im.complete && im.naturalWidth) && onload) im.addEventListener("load", onload, { once: true });
@@ -248,7 +271,7 @@ const CREST_PLATE = 40;   // plate circumradius, in the 0-100 viewBox
 const CREST_RING = 48;    // the state ring that sits outside it
 const CREST_ICON = 54;    // icon box, inside the plate's 69-unit inscribed width
 
-function Crest({ factionId, color, size = 56, state, dim, style }) {
+function Crest({ factionId, color, size = 56, state, dim, style, progress }) {
   const f = factionOf(factionId);
   const house = (f && f.c) || "#2a3a52";
   const rim = color || T.amber;
@@ -272,6 +295,16 @@ function Crest({ factionId, color, size = 56, state, dim, style }) {
         </radialGradient>
       </defs>
 
+      {/* time running, traced once around the outside: gold, then red as it
+          reaches the nudge */}
+      {progress != null && (
+        <polygon
+          points={HEX_PTS(57)} pathLength="1"
+          fill="none" stroke={progress >= 1 ? T.danger : progress > 0.8 ? "#e08b3c" : T.amberHi} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round"
+          strokeDasharray="1 1" strokeDashoffset={1 - clamp(progress, 0.0001, 1)}
+          style={{ transition: "stroke-dashoffset 600ms linear, stroke 900ms" }}
+        />
+      )}
       {/* whose turn it is, in the same shape language as the plate */}
       {state === "active" && (
         <polygon
@@ -309,6 +342,40 @@ function Crest({ factionId, color, size = 56, state, dim, style }) {
 /* ---------- helpers ---------- */
 const uid = () => Math.random().toString(36).slice(2, 9);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/* The window's size, live. Below NARROW the layout is a phone's: the table
+   uses an iPad, but someone always has the archive open on their phone. */
+const NARROW = 640;
+const viewport = () => ({
+  w: (typeof window !== "undefined" && window.innerWidth) || 1180,
+  h: (typeof window !== "undefined" && window.innerHeight) || 820,
+});
+function useViewport() {
+  const [v, setV] = useState(viewport);
+  useEffect(() => {
+    const on = () => setV((o) => { const n = viewport(); return n.w === o.w && n.h === o.h ? o : n; });
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return v;
+}
+
+/* Signals to the sky and the motion layer. None of it is game state, so it
+   lives outside React and outside undo:
+     warp   when the stars were last asked to jump
+     back   when undo or redo last ran, so motion can run in reverse
+     veils  how many modals are open; the sky idles behind them */
+const Stage = { warp: 0, back: 0, veils: 0 };
+const jump = () => { Stage.warp = Date.now(); };
+const steppingBack = () => Date.now() - Stage.back < 600;
+
+/* A player who never typed a name is called by their faction, so the line
+   under the name spells the faction out rather than saying it twice. */
+const factionLine = (p) => {
+  const f = factionOf(p.factionId);
+  return !f ? "" : f.short === p.name ? f.name : f.short;
+};
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function fmtClock(ms) {
   if (!ms || ms < 0) ms = 0;
@@ -366,6 +433,7 @@ function seatScale(ringW, n) {
 /* Below that floor the chips would overlap, so the ring is dropped
    altogether and the turn-order strip carries the round on its own. */
 function ringFits(ringW, n) {
+  if (ringW < 520) return false;      // a phone: the card would cover the seats
   const iw = Math.max(40, ringW - 2 * SEAT_PAD_X);
   if (n <= 1) return true;
   return iw / (n - 1) >= CHIP_W * seatScale(ringW, n);
@@ -660,6 +728,92 @@ function makeBattle(W, H) {
   return { st, step };
 }
 
+/* ---------- the nebula ----------
+   Gas and dust in the galaxy's two arms, computed once and then only ever
+   drawn as a rotating picture. Two paintings of the same clouds: cold for
+   the early rounds, burning for the late ones. */
+const WARP_MS = 1500;
+const NEBULA_REACH = 1.5;     // how far the clouds extend, in units of R
+let NEBULA = null;
+function nebula() {
+  if (NEBULA) return NEBULA;
+  const N = 512;
+  const make = () => {
+    const cv = document.createElement("canvas");
+    cv.width = N; cv.height = N;
+    const c = cv.getContext("2d");
+    const img = c && c.createImageData ? c.createImageData(N, N) : null;
+    return img && img.data ? { cv, c, img } : null;
+  };
+  const cold = make(), hot = make();
+  if (!cold || !hot) return null;
+
+  /* value noise on a table, so it is quick and the same every time */
+  const rnd = seeded("mecatol");
+  const tab = new Float32Array(65536);
+  for (let i = 0; i < tab.length; i++) tab[i] = rnd();
+  const noise = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    let fx = x - xi, fy = y - yi;
+    fx = fx * fx * fx * (fx * (fx * 6 - 15) + 10); fy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+    const y0 = (yi & 255) << 8, y1 = ((yi + 1) & 255) << 8, x0 = xi & 255, x1 = (xi + 1) & 255;
+    const a = tab[y0 + x0] + (tab[y0 + x1] - tab[y0 + x0]) * fx;
+    const b = tab[y1 + x0] + (tab[y1 + x1] - tab[y1 + x0]) * fx;
+    return a + (b - a) * fy;
+  };
+  const fbm = (x, y, oct) => {
+    let v = 0, a = 0.5;
+    for (let k = 0; k < oct; k++) {
+      v += a * noise(x, y);
+      const nx = 1.62 * x + 1.18 * y + 11.3;
+      y = 1.62 * y - 1.18 * x + 5.7;
+      x = nx; a *= 0.5;
+    }
+    return v;
+  };
+  const step = (lo, hi, v) => { const t = clamp((v - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); };
+
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      const x = (i / N) * 2 - 1, y = (j / N) * 2 - 1;
+      const r = Math.hypot(x, y);
+      if (r >= 1) continue;
+      const u = r * NEBULA_REACH;                 // radius in the stars' own units
+      const th = Math.atan2(y, x);
+      const wx = fbm(x * 2.2 + 3, y * 2.2 + 7, 3), wy = fbm(x * 2.2 + 19, y * 2.2 + 1, 3);
+      const arm = 0.5 + 0.5 * Math.cos(2 * (th - 2.5 * u) + (wx - 0.44) * 3.2);
+      const gas = fbm(x * 4.2 + wx * 2.6, y * 4.2 + wy * 2.6, 5);
+      const dust = fbm(x * 7 + wy * 3 + 31, y * 7 + wx * 3 + 13, 4);
+      const edge = 1 - step(0.55, 1, r);
+      let d = Math.pow(step(0.26, 0.86, gas), 1.25) * (0.30 + 0.70 * arm) * edge;
+      d *= 1 - 0.62 * step(0.46, 0.68, dust) * step(0.06, 0.3, r);
+      const core = Math.exp(-u * u * 9) * (0.55 + 0.45 * gas);
+      const bulge = Math.exp(-u * u * 2.2) * 0.32 * gas;
+      const hue = fbm(x * 1.5 + 40, y * 1.5 + 23, 3);
+      const teal = step(0.30, 0.62, hue);
+      const lit = Math.pow(step(0.5, 0.92, gas), 1.6) * arm * edge;    // the bright filaments
+      const g = (rnd() - 0.5) * 2.2;                     // dither: dark gradients band otherwise
+      const o = (j * N + i) * 4;
+      const put = (img, cr, cg, cb) => {
+        img.data[o] = clamp(cr + g, 0, 255); img.data[o + 1] = clamp(cg + g, 0, 255);
+        img.data[o + 2] = clamp(cb + g, 0, 255); img.data[o + 3] = 255;
+      };
+      put(cold.img,
+        d * (62 - 48 * teal) + core * 104 + bulge * 58 + lit * 34,
+        d * (32 + 32 * teal) + core * 74 + bulge * 40 + lit * 40,
+        d * (98 - 8 * teal) + core * 42 + bulge * 34 + lit * 52);
+      put(hot.img,
+        d * (122 - 34 * teal) + core * 168 + bulge * 108 + lit * 92,
+        d * (32 + 4 * teal) + core * 98 + bulge * 50 + lit * 52,
+        d * (34 + 30 * teal) + core * 40 + bulge * 22 + lit * 26);
+    }
+  }
+  cold.c.putImageData(cold.img, 0, 0);
+  hot.c.putImageData(hot.img, 0, 0);
+  NEBULA = { cold: cold.cv, hot: hot.cv };
+  return NEBULA;
+}
+
 function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, battle = false }) {
   const ref = useRef(null);
   const live = useRef({ heat: 0, slow: false, pulse: null });
@@ -684,7 +838,8 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
     let raf = 0;
     let W = 0, H = 0, DPR = 1, R = 1;
     let stars = [], fights = [], waves = [];
-    let cold = null, hot = null;
+    let sky = NEBULA, skyBorn = -1e6, skyTimer = 0;
+    let warpAt = 0, warpSeen = Stage.warp, skip = 0;
     let spin = 0, last = 0, rate = 1;
     let heat = live.current.heat;
     let nextFight = 0;
@@ -874,28 +1029,6 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
       ctx.globalCompositeOperation = "source-over";
     }
 
-    function buildLayer(blobs) {
-      const size = Math.ceil(R * 2.2);
-      const off = document.createElement("canvas");
-      off.width = size;
-      off.height = size;
-      const o = off.getContext("2d");
-      if (!o) return off;
-      const c = size / 2;
-      blobs.forEach(([dx, dy, r, rgb, alpha]) => {
-        const x = c + R * dx, y = c + R * dy, rr = R * r;
-        const g = o.createRadialGradient(x, y, 0, x, y, rr);
-        g.addColorStop(0, `rgba(${rgb},${alpha})`);
-        g.addColorStop(0.45, `rgba(${rgb},${alpha * 0.42})`);
-        g.addColorStop(1, `rgba(${rgb},0)`);
-        o.fillStyle = g;
-        o.beginPath();
-        o.arc(x, y, rr, 0, Math.PI * 2);
-        o.fill();
-      });
-      return off;
-    }
-
     function build() {
       const rect = cv.getBoundingClientRect();
       W = Math.max(1, rect.width);
@@ -936,18 +1069,15 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
       fights = [];
       waves = [];
 
-      cold = buildLayer([
-        [0, 0, 0.42, "201,162,75", 0.16],
-        [-0.34, -0.26, 0.55, "96,64,140", 0.15],
-        [0.38, 0.3, 0.5, "28,104,120", 0.13],
-        [0.2, -0.44, 0.4, "150,60,70", 0.07],
-      ]);
-      hot = buildLayer([
-        [0, 0, 0.46, "214,120,52", 0.2],
-        [0, 0, 0.2, "236,186,96", 0.16],
-        [-0.3, 0.24, 0.5, "150,44,52", 0.13],
-        [0.36, -0.3, 0.44, "186,72,44", 0.11],
-      ]);
+      if (!sky) {
+        /* A beat after first paint, so the page is never held up by it. */
+        clearTimeout(skyTimer);
+        skyTimer = setTimeout(() => {
+          sky = nebula();
+          skyBorn = animate ? performance.now() : -1e6;
+          if (!animate) draw(0, 16);
+        }, 60);
+      }
     }
 
     /* ---------- fleet engagements ---------- */
@@ -1081,21 +1211,30 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
       const heatEased = Math.max(heatBase, bmix * 0.85);
       ctx.clearRect(0, 0, W, H);
 
+      /* A jump: every star runs outward one full lap of the disc and ends
+         exactly where it began, so nothing is out of place afterwards. */
+      const we = warpAt ? (now - warpAt) / WARP_MS : 1;
+      const warping = we < 1;
+      const lap = warping ? we * we * (3 - 2 * we) : 0;
+      const rush = warping ? Math.sin(Math.PI * we) : 0;
+
+      /* The clouds lie in the same tilted disc as the stars. The hot sky is
+         the same clouds burning, so the war comes up as a change of colour. */
       ctx.globalCompositeOperation = "lighter";
-      if (cold) {
+      if (sky) {
+        const fade = clamp((now - skyBorn) / 1800, 0, 1);
+        const breathe = 1 + 0.07 * Math.sin(now * 0.00035);
+        const half = R * NEBULA_REACH * (1 + 0.16 * rush);
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.rotate(spin * 0.5);
-        ctx.drawImage(cold, -cold.width / 2, -cold.height / 2);
-        ctx.restore();
-      }
-      if (hot && heatEased > 0.005) {
-        const breathe = 1 + 0.07 * Math.sin(now * 0.00035) * heatEased;
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(spin * 0.86);
-        ctx.globalAlpha = clamp(heatEased * breathe, 0, 1);
-        ctx.drawImage(hot, -hot.width / 2, -hot.height / 2);
+        ctx.scale(1, 0.62);
+        ctx.rotate(spin * 1.1);
+        ctx.globalAlpha = fade * (1 - 0.72 * heatEased);
+        ctx.drawImage(sky.cold, -half, -half, half * 2, half * 2);
+        if (heatEased > 0.005) {
+          ctx.globalAlpha = clamp(fade * heatEased * breathe, 0, 1);
+          ctx.drawImage(sky.hot, -half, -half, half * 2, half * 2);
+        }
         ctx.restore();
         ctx.globalAlpha = 1;
       }
@@ -1106,8 +1245,13 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
         const th = s.th + spin * (1.9 / (0.55 + s.r / R));
-        const x = cx + Math.cos(th) * s.r;
-        const y = cy + Math.sin(th) * s.r * 0.62;
+        let sr = s.r;
+        if (warping) {
+          const u = s.r / (R * 1.4) + lap;
+          sr = (u - Math.floor(u)) * R * 1.4;
+        }
+        const x = cx + Math.cos(th) * sr;
+        const y = cy + Math.sin(th) * sr * 0.62;
         if (x < -4 || x > W + 4 || y < -4 || y > H + 4) continue;
         const flicker = animate ? 1 - twAmp + twAmp * (0.5 + 0.5 * Math.sin(now * 0.0009 * s.tws + s.tw)) : 1;
         let a = clamp(s.base * gain * flicker, 0, 1);
@@ -1121,8 +1265,21 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
         } else {
           col = `rgba(${Math.round(214 + 14 * heatEased)},${Math.round(226 - 14 * heatEased)},${Math.round(246 - 34 * heatEased)},${a})`;
         }
-        ctx.fillStyle = col;
         const sz = s.size + (s.ember ? heatEased * 0.7 : 0);
+        if (rush > 0.04) {
+          /* a streak behind it, longer the further out and the faster */
+          const tail = Math.max(0, sr - rush * (26 + sr * 0.34));
+          ctx.globalAlpha = Math.min(1, sr / (R * 0.12)) * (0.35 + 0.65 * rush);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(0.8, sz * 0.9);
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(th) * tail, cy + Math.sin(th) * tail * 0.62);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          continue;
+        }
+        ctx.fillStyle = col;
         if (sz > 1.6) {
           ctx.beginPath();
           ctx.arc(x, y, sz, 0, Math.PI * 2);
@@ -1141,6 +1298,10 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
     }
 
     function frame(now) {
+      /* behind a modal's veil a third of the frames is plenty, and it leaves
+         the GPU to the blur */
+      if (Stage.veils > 0 && (skip = (skip + 1) % 3)) { raf = requestAnimationFrame(frame); return; }
+      if (Stage.warp !== warpSeen) { warpSeen = Stage.warp; warpAt = now; }
       const raw = last ? Math.min(64, now - last) : 16;
       last = now;
 
@@ -1189,6 +1350,7 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(resizeTimer);
+      clearTimeout(skyTimer);
       window.removeEventListener("resize", onResize);
     };
   }, [moving, stillKey]);
@@ -1201,7 +1363,7 @@ function Galaxy({ moving = true, intensity = 0, pulse = null, slow = false, batt
           position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none",
           background:
             "radial-gradient(120% 80% at 50% 118%, rgba(201,162,75,0.10), transparent 55%)," +
-            "radial-gradient(100% 100% at 50% 45%, transparent 52%, rgba(2,3,7,0.72))",
+            "radial-gradient(100% 100% at 50% 45%, transparent 48%, rgba(2,3,7,0.62))",
         }}
       />
     </>
@@ -1603,10 +1765,16 @@ function reducer(state, action) {
   }
 }
 
+/* Most points first. A tie goes to whoever is earlier in initiative order,
+   which is how the rules settle who got there first. */
+function standings(state) {
+  const seat = initiativeOrder(state).map((p) => p.id);
+  return [...state.players].sort((a, b) => b.vp - a.vp || seat.indexOf(a.id) - seat.indexOf(b.id));
+}
+
 /* Build the permanent record written to the archive when a game ends. */
 function toArchiveRecord(state, durationMs, completed = true) {
-  const ranked = [...state.players].sort((a, b) => b.vp - a.vp || a.totalMs - b.totalMs);
-  const winner = ranked[0];
+  const winner = standings(state)[0];
   /* An abandoned game still counts toward time at the table, but nobody won
      it, so no faction or commander is credited with the victory. */
   return {
@@ -1873,7 +2041,7 @@ function GlobalStyle() {
 .ti4-ripple-host { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 3; }
 .ti4-ripple {
   position: absolute; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, rgba(255,250,235,.42) 0%, rgba(255,250,235,.14) 45%, rgba(255,250,235,0) 70%);
+  background: radial-gradient(circle, rgba(255,250,235,var(--glow, .42)) 0%, rgba(255,250,235,calc(var(--glow, .42) / 3)) 45%, rgba(255,250,235,0) 70%);
   transform: translate(-50%, -50%) scale(0); mix-blend-mode: screen;
   animation: ti4-ripple 640ms var(--e-out) forwards;
 }
@@ -1916,6 +2084,45 @@ function GlobalStyle() {
 /* Numbers that change pop, so a scored point is noticed across the table. */
 .ti4-num-pop { display: inline-block; animation: ti4-num-pop 560ms var(--e-spring) both; }
 @keyframes ti4-num-pop { from { transform: scale(1.75); color: ${T.amberHi}; text-shadow: 0 0 18px rgba(233,209,145,.9); } to { transform: none; } }
+
+/* A counter turning over, odometer style. The outgoing number is drawn from
+   an attribute, so it is never part of the text. */
+.ti4-roll { display: inline-block; clip-path: inset(-1px -12px); }
+.ti4-roll > span { display: inline-block; position: relative; }
+.ti4-roll > span::before { content: attr(data-prev); position: absolute; left: -12px; right: -12px; text-align: center; }
+.ti4-roll-up { animation: ti4-roll-up 520ms var(--e-soft) both; }
+.ti4-roll-up::before { top: -100%; }
+.ti4-roll-down { animation: ti4-roll-down 520ms var(--e-soft) both; }
+.ti4-roll-down::before { top: 100%; }
+@keyframes ti4-roll-up { 0% { transform: translateY(100%); color: ${T.amberHi}; } 55% { color: ${T.amberHi}; } 100% { transform: none; } }
+@keyframes ti4-roll-down { from { transform: translateY(-100%); } to { transform: none; } }
+
+/* Slides along its own full-width track, so the distance is a percentage and
+   the movement is still pure transform. */
+.ti4-slide { transition: transform 1100ms var(--e-soft); }
+.ti4-lane-fill { transform-origin: left center; transition: transform 1100ms var(--e-soft); }
+
+/* Small controls keep their looks; the tappable area reaches past them. */
+.ti4-hit { position: relative; }
+.ti4-hit::before { content: ""; position: absolute; inset: -7px -3px; }
+
+/* Undo winds back as it is pressed, redo forward. */
+.ti4-turn svg { transition: transform 620ms var(--e-spring); }
+.ti4-turn.ti4-down svg { transform: rotate(var(--turn, -70deg)); transition-duration: 110ms; }
+
+/* A held card, swaying as if in the hand. */
+.ti4-sway { animation: ti4-sway 9s ease-in-out infinite; }
+@keyframes ti4-sway { 0%, 100% { transform: rotateY(-5deg) rotateX(1.6deg); } 50% { transform: rotateY(5deg) rotateX(-1.6deg); } }
+
+/* A strategy card called out across the table. */
+.ti4-splash { animation: ti4-splash 2100ms var(--e-inout) both; }
+@keyframes ti4-splash { 0% { opacity: 0; } 9% { opacity: 1; } 76% { opacity: 1; } 100% { opacity: 0; } }
+.ti4-splash-band { animation: ti4-splash-band 620ms var(--e-out) both; }
+@keyframes ti4-splash-band { from { transform: scaleX(0); } to { transform: none; } }
+.ti4-splash-icon { animation: ti4-splash-icon 760ms var(--e-spring) 60ms both; }
+@keyframes ti4-splash-icon { from { opacity: 0; transform: scale(2.3) rotate(-16deg); } to { opacity: 1; transform: none; } }
+.ti4-splash-text { animation: ti4-splash-text 620ms var(--e-out) var(--d, 140ms) both; }
+@keyframes ti4-splash-text { from { opacity: 0; transform: translateX(46px); } to { opacity: 1; transform: none; } }
 
 @keyframes ti4-breathe {
   0%, 100% { box-shadow: 0 0 0 1px ${T.amber}, 0 0 40px -8px rgba(201,162,75,0.6); }
@@ -1982,6 +2189,9 @@ function GlobalStyle() {
 }
 .ti4-shock { position: absolute; inset: 0; border-radius: 50%; border: 2px solid ${T.amberHi}; pointer-events: none; animation: ti4-shock 900ms var(--e-out) both; }
 @keyframes ti4-shock { from { transform: scale(.5); opacity: .95; } to { transform: scale(2.4); opacity: 0; } }
+
+/* The seat lights as the comet reaches it, not before. */
+.ti4-shock-land { animation: ti4-shock-late 900ms var(--e-out) 460ms both; }
 
 /* Art arriving behind the active player. */
 .ti4-art-in { animation: ti4-art-in 1100ms var(--e-out) both; }
@@ -2072,6 +2282,11 @@ function GlobalStyle() {
    of the root and simply stays put underneath. */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-group(screen) { animation-duration: 560ms; }
+/* The curtain announces the change, so it has to sit above it. Left in the
+   root it was painted underneath the incoming screen. */
+::view-transition-group(curtain) { z-index: 5; animation: none; }
+::view-transition-new(curtain) { animation: none; }
+::view-transition-old(curtain) { display: none; }
 html[data-nav="forward"]::view-transition-old(screen) { animation: ti4-vt-out-fwd 300ms cubic-bezier(.4,0,1,1) both; }
 html[data-nav="forward"]::view-transition-new(screen) { animation: ti4-vt-in-fwd 560ms var(--e-out) 70ms both; }
 html[data-nav="back"]::view-transition-old(screen) { animation: ti4-vt-out-back 300ms cubic-bezier(.4,0,1,1) both; }
@@ -2089,7 +2304,9 @@ html[data-nav="fade"]::view-transition-new(screen) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .ti4-breathe { animation: none; box-shadow: 0 0 0 1px ${T.amberHi}, 0 0 34px -6px rgba(201,162,75,0.5); }
   .ti4-breathe-soft { animation: none; box-shadow: 0 0 0 3px rgba(201,162,75,0.3); }
-  .ti4-breathe-energy, .ti4-ring-pulse, .ti4-ring-march, .ti4-float, .ti4-spin-slow, .ti4-kenburns, .ti4-marquee, .ti4-sheen::after { animation: none; }
+  .ti4-breathe-energy, .ti4-ring-pulse, .ti4-ring-march, .ti4-float, .ti4-sway, .ti4-spin-slow, .ti4-kenburns, .ti4-marquee, .ti4-sheen::after { animation: none; }
+  .ti4-slide, .ti4-lane-fill { transition: none; }
+  .ti4-roll-up, .ti4-roll-down, .ti4-splash-band, .ti4-splash-icon, .ti4-splash-text,
   .ti4-rise, .ti4-toast, .ti4-pop, .ti4-in, .ti4-in-scale, .ti4-in-left, .ti4-in-fade, .ti4-deal, .ti4-num-pop,
   .ti4-veil, .ti4-modal, .ti4-check-on, .ti4-seat-on, .ti4-art-in, .ti4-card-enter, .ti4-card-flip, .ti4-stamp,
   .ti4-name-in, .ti4-late, .ti4-locked-stamp, .ti4-screen-in, .ti4-curtain-line, .ti4-curtain-title { animation-duration: 1ms; animation-delay: 0ms; }
@@ -2151,7 +2368,8 @@ function useTouchFeedback() {
       host.className = "ti4-ripple-host";
       const dot = document.createElement("span");
       dot.className = "ti4-ripple";
-      dot.style.cssText = `width:${d}px;height:${d}px;left:${x}px;top:${y}px`;
+      /* a big card needs far less light than a small button to say the same */
+      dot.style.cssText = `width:${d}px;height:${d}px;left:${x}px;top:${y}px;--glow:${r.width * r.height > 24000 ? 0.16 : 0.42}`;
       host.appendChild(dot);
       b.appendChild(host);
       const gone = () => { if (host.parentNode) host.parentNode.removeChild(host); };
@@ -2277,6 +2495,51 @@ const Sound = (() => {
 /* ============================================================
    UI PRIMITIVES
    ============================================================ */
+/* A number that turns over when it changes. What it turned from is kept in a
+   ref and settled during render, so a clock tick part-way through never cuts
+   the movement short. */
+function Roll({ value }) {
+  const last = useRef({ value, from: null });
+  if (last.current.value !== value) last.current = { value, from: last.current.value };
+  const { from } = last.current;
+  return (
+    <span className="ti4-roll">
+      <span key={value} data-prev={from == null ? undefined : from} className={from == null ? undefined : value > from ? "ti4-roll-up" : "ti4-roll-down"}>
+        {value}
+      </span>
+    </span>
+  );
+}
+
+/* Sends a copy of one element flying to another along a shallow arc, then
+   sparks where it lands. Pure DOM on a throwaway node: nothing in the game
+   waits for it, and undo never sees it. */
+function fly(from, to, color) {
+  if (!from || !to || !from.cloneNode || !from.animate || reducedMotion()) return;
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2;
+  const x1 = b.left + 28, y1 = b.top + b.height - 28;
+  const ghost = from.cloneNode(true);
+  ghost.style.cssText = `position:fixed;left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;z-index:75;pointer-events:none;will-change:transform;filter:drop-shadow(0 0 16px ${color})`;
+  document.body.appendChild(ghost);
+  const lift = Math.min(90, 26 + Math.hypot(x1 - x0, y1 - y0) * 0.16);
+  const frames = [];
+  for (let k = 0; k <= 12; k++) {
+    const t = k / 12, e = t * t * (3 - 2 * t);
+    const x = (x1 - x0) * e, y = (y1 - y0) * e - lift * Math.sin(Math.PI * e);
+    frames.push({ transform: `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${(1 + 0.28 * Math.sin(Math.PI * t) - 0.5 * e).toFixed(3)})`, opacity: k === 12 ? 0 : 1 });
+  }
+  const land = () => {
+    if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+    const ring = document.createElement("span");
+    ring.style.cssText = `position:fixed;left:${x1 - 24}px;top:${y1 - 24}px;width:48px;height:48px;border-radius:50%;border:2px solid ${color};box-shadow:0 0 22px ${color};z-index:75;pointer-events:none`;
+    document.body.appendChild(ring);
+    ring.animate([{ transform: "scale(.3)", opacity: 1 }, { transform: "scale(2.6)", opacity: 0 }], { duration: 620, easing: "cubic-bezier(.16,1,.3,1)" })
+      .onfinish = () => ring.parentNode && ring.parentNode.removeChild(ring);
+  };
+  ghost.animate(frames, { duration: 520, easing: "linear" }).onfinish = land;
+}
+
 /* Drawn icons rather than glyph characters, so nothing depends on
    which dingbat the device happens to render as coloured emoji. */
 const ICONS = {
@@ -2348,7 +2611,7 @@ function SoundToggle() {
 
 function Eyebrow({ children, style }) {
   return (
-    <div style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.26em", textTransform: "uppercase", color: T.amberLo, fontWeight: 600, ...style }}>
+    <div style={{ fontFamily: BODY, fontSize: 11, letterSpacing: "0.22em", textTransform: "uppercase", color: T.label, fontWeight: 600, ...style }}>
       {children}
     </div>
   );
@@ -2375,7 +2638,10 @@ function GoldTitle({ children, size = 34, style, shine, className }) {
   );
 }
 
-function Masthead({ eyebrow, title, sub, size }) {
+function Masthead({ eyebrow, title, sub, size, chars, children }) {
+  const { w } = useViewport();
+  /* Cinzel capitals run about 0.8em each at this tracking */
+  const fit = Math.min(size, (w - 40) / ((chars || String(title).length) * 0.82));
   return (
     <div style={{ textAlign: "center" }}>
       {eyebrow && (
@@ -2386,7 +2652,7 @@ function Masthead({ eyebrow, title, sub, size }) {
         </div>
       )}
       <div className="ti4-in" style={{ "--d": "60ms" }}>
-        <GoldTitle size={size} shine>{title}</GoldTitle>
+        <GoldTitle size={fit} shine>{children || title}</GoldTitle>
       </div>
       {sub && (
         <div className="ti4-in" style={{ "--d": "140ms", fontFamily: BODY, color: T.dim, fontSize: 12, letterSpacing: "0.18em", textTransform: "uppercase", marginTop: 12 }}>
@@ -2397,7 +2663,7 @@ function Masthead({ eyebrow, title, sub, size }) {
   );
 }
 
-function Btn({ children, onClick, tone = "quiet", size = "md", disabled, full, style, title, accent, shine, className }) {
+function Btn({ children, onClick, tone = "quiet", size = "md", disabled, full, style, title, accent, shine, className, ...rest }) {
   const pads = { sm: "8px 13px", md: "12px 19px", lg: "16px 28px" };
   const fonts = { sm: 11.5, md: 12.5, lg: 14 };
   const solidBg = accent
@@ -2422,13 +2688,14 @@ function Btn({ children, onClick, tone = "quiet", size = "md", disabled, full, s
   const sheen = !disabled && (shine != null ? shine : tone === "solid" && !accent);
   return (
     <button
+      {...rest}
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       title={title}
-      className={[sheen ? "ti4-sheen" : "", className || ""].join(" ").trim() || undefined}
+      className={[sheen ? "ti4-sheen" : size === "sm" ? "ti4-hit" : "", className || ""].join(" ").trim() || undefined}
       style={{
         display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 9,
-        padding: pads[size], fontSize: fonts[size], fontFamily: BODY, fontWeight: 600,
+        padding: pads[size], minHeight: size === "sm" ? undefined : 44, fontSize: fonts[size], fontFamily: BODY, fontWeight: 600,
         letterSpacing: "0.13em", textTransform: "uppercase",
         background: t.bg, color: t.fg,
         border: `1px solid ${t.border}`, borderRadius: 9,
@@ -2468,6 +2735,11 @@ function Modal({ open, onClose, title, children, width = 640 }) {
   /* Closing from the veil, the Close button or Escape fades the panel out
      through a View Transition where there is one. */
   const close = useCallback(() => transition(onClose, "fade"), [onClose]);
+  useEffect(() => {
+    if (!open) return;
+    Stage.veils++;
+    return () => { Stage.veils--; };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const h = (e) => { if (e.key === "Escape") close(); };
@@ -2539,7 +2811,7 @@ function Stepper({ value, onChange, min = 0, max = 99, big }) {
     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
       {btn("\u2212", -1)}
       <div style={{ fontFamily: MONO, fontSize: big ? 30 : 22, minWidth: big ? 50 : 36, textAlign: "center", color: T.ice, fontWeight: 600 }}>
-        <span key={value} className="ti4-num-pop">{value}</span>
+        <Roll value={value} />
       </div>
       {btn("+", +1)}
     </div>
@@ -2590,8 +2862,8 @@ function PlayerMark({ player, size = 34, showName, dim, style }) {
           <div style={{ fontFamily: DISPLAY, fontSize: 14, fontWeight: 600, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {player.name}
           </div>
-          <div style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.16em", textTransform: "uppercase", color: T.faint }}>
-            {factionOf(player.factionId)?.short}
+          <div style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {factionLine(player)}
           </div>
         </div>
       )}
@@ -2599,9 +2871,50 @@ function PlayerMark({ player, size = 34, showName, dim, style }) {
   );
 }
 
+/* The race to the throne: a lane per player, their icon sliding along it as
+   points land. The token rides a full-width carrier, so the distance is a
+   percentage and nothing but a transform moves. */
+function Race({ state, compact }) {
+  const limit = state.options.vpLimit;
+  const lead = Math.max(...state.players.map((p) => p.vp));
+  const tok = compact ? 26 : 32;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 7 : 11 }} aria-hidden="true">
+      {state.players.map((p) => {
+        const c = colorOf(p.colorId).hex;
+        const at = clamp(p.vp / limit, 0, 1);
+        const top = p.vp === lead && p.vp > 0;
+        return (
+          <div key={p.id} style={{ position: "relative", height: tok, padding: `0 ${tok / 2}px` }}>
+            <div style={{ position: "relative", height: "100%" }}>
+              <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: 6, marginTop: -3, borderRadius: 99, background: "rgba(0,0,0,0.45)", boxShadow: `inset 0 0 0 1px ${T.edge}`, overflow: "hidden" }}>
+                <div className="ti4-lane-fill" style={{ width: "100%", height: "100%", transform: `scaleX(${at})`, background: `linear-gradient(90deg, ${hexA(c, 0.12)}, ${c})` }} />
+              </div>
+              {Array.from({ length: limit + 1 }).map((_, i) => (
+                <span
+                  key={i}
+                  style={{
+                    position: "absolute", left: `${(i / limit) * 100}%`, top: "50%", width: 2, height: i === limit ? 16 : 6, marginLeft: -1, marginTop: i === limit ? -8 : -3,
+                    background: i === limit ? T.amber : i <= p.vp ? "rgba(4,6,13,0.55)" : "rgba(201,162,75,0.30)",
+                  }}
+                />
+              ))}
+              <div className="ti4-slide" style={{ position: "absolute", inset: 0, transform: `translateX(${at * 100}%)` }}>
+                <div style={{ position: "absolute", left: -tok / 2, top: 0, filter: top ? `drop-shadow(0 0 9px ${hexA(c, 0.9)})` : "drop-shadow(0 2px 4px rgba(0,0,0,0.8))" }}>
+                  <Crest factionId={p.factionId} color={c} size={tok} />
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Toggle({ label, value, onChange }) {
   return (
-    <button onClick={() => onChange(!value)} style={{ display: "flex", alignItems: "center", gap: 11 }}>
+    <button onClick={() => onChange(!value)} aria-pressed={!!value} style={{ display: "flex", alignItems: "center", gap: 11, minHeight: 44 }}>
       <div
         style={{
           width: 46, height: 26, borderRadius: 20, padding: 2,
@@ -2636,7 +2949,7 @@ function MenuCard({ glyph, title, desc, onClick, tone, badge, delay = 0, art }) 
       className="ti4-menu-card"
       style={{
         display: "flex", alignItems: "center", gap: 20, textAlign: "left", width: "100%",
-        padding: "22px 24px", borderRadius: 14, position: "relative", overflow: "hidden", isolation: "isolate",
+        padding: "22px 24px", borderRadius: 14, position: "relative", minHeight: 108, overflow: "hidden", isolation: "isolate",
         background: tone === "primary"
           ? "linear-gradient(180deg, rgba(201,162,75,0.14), rgba(201,162,75,0.05))"
           : `linear-gradient(180deg, ${T.hullUp}, ${T.hull})`,
@@ -2649,11 +2962,11 @@ function MenuCard({ glyph, title, desc, onClick, tone, badge, delay = 0, art }) 
         <div
           aria-hidden="true"
           style={{
-            position: "absolute", top: 0, bottom: 0, right: 0, width: "44%", zIndex: -1, pointerEvents: "none",
-            WebkitMaskImage: "linear-gradient(90deg, transparent, rgba(0,0,0,0.9) 80%)", maskImage: "linear-gradient(90deg, transparent, rgba(0,0,0,0.9) 80%)",
+            position: "absolute", top: 0, bottom: 0, right: 0, width: "46%", zIndex: -1, pointerEvents: "none",
+            WebkitMaskImage: "linear-gradient(90deg, transparent, #000 88%)", maskImage: "linear-gradient(90deg, transparent, #000 88%)",
           }}
         >
-          <FactionArt id={art} className="ti4-kenburns" style={{ position: "absolute", inset: 0, opacity: 0.3, backgroundPosition: "center 22%" }} />
+          <FactionArt id={art} className="ti4-kenburns" style={{ position: "absolute", inset: 0, opacity: 0.62, backgroundPosition: "center 22%" }} />
         </div>
       )}
       <div
@@ -2674,7 +2987,7 @@ function MenuCard({ glyph, title, desc, onClick, tone, badge, delay = 0, art }) 
             </span>
           )}
         </div>
-        <div style={{ fontFamily: BODY, fontSize: 13, color: T.dim, marginTop: 5, lineHeight: 1.45 }}>{desc}</div>
+        <div style={{ fontFamily: BODY, fontSize: 13.5, color: T.dim, marginTop: 5, lineHeight: 1.45, maxWidth: 400, textShadow: "0 1px 6px rgba(4,6,13,0.9)" }}>{desc}</div>
       </div>
       <span className="ti4-menu-chev" style={{ display: "flex", flex: "none" }}>
         <Icon name="chevronRight" size={17} color={T.amberLo} width={6} />
@@ -2718,11 +3031,15 @@ function Home({ onNewGame, onDraft, onArchive, onResume, resumable, archiveCount
   let d = 200;
   const next = () => (d += 80);
   return (
-    <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "44px 20px 40px", position: "relative", zIndex: 2 }}>
-      <div style={{ maxWidth: 660, margin: "0 auto" }}>
-        <Masthead eyebrow="Twilight Imperium IV" title="EXTRACOMPUTER" sub="Draft · Track · Archive" size={44} />
+    <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", position: "relative", zIndex: 2 }}>
+    <div style={{ minHeight: "100%", display: "flex", flexDirection: "column", justifyContent: "center", padding: "32px 20px 30px" }}>
+      <div style={{ width: "100%", maxWidth: 700, margin: "0 auto" }}>
+        <Masthead eyebrow="Twilight Imperium IV" title="EXTRACOMPUTER" sub="Draft · Track · Archive" size={56}>
+          {/* Mecatol itself stands in for the O */}
+          {MARK && <span role="img" aria-label="EXTRACOMPUTER" style={{ whiteSpace: "nowrap" }}>EXTRAC<img src={MARK} alt="" draggable={false} className="ti4-o" style={{ display: "inline-block", width: "1.1em", height: "1.1em", margin: "0 -0.05em 0 -0.09em", verticalAlign: "-0.205em" }} />MPUTER</span>}
+        </Masthead>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 40 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 13, marginTop: 38 }}>
           {resumable && (
             <MenuCard
               tone="primary"
@@ -2765,6 +3082,7 @@ function Home({ onNewGame, onDraft, onArchive, onResume, resumable, archiveCount
 
       <FactionRibbon onOpen={() => setCodex(true)} delay={next() + 120} />
 
+    </div>
       <FactionCodex open={codex} onClose={() => setCodex(false)} />
     </div>
   );
@@ -2788,11 +3106,11 @@ function FactionRibbon({ onOpen, delay = 0 }) {
       >
         <div className="ti4-marquee" style={{ display: "flex", gap: 10, width: "max-content", "--dur": "150s" }}>
           {strip.map((f, i) => (
-            <FactionTile key={i} id={f.id} width={60} label={false} />
+            <FactionTile key={i} id={f.id} width={68} label={false} />
           ))}
         </div>
       </button>
-      <div style={{ textAlign: "center", marginTop: 16, fontFamily: BODY, fontSize: 10, letterSpacing: "0.24em", textTransform: "uppercase", color: T.faint }}>
+      <div style={{ textAlign: "center", marginTop: 16, fontFamily: BODY, fontSize: 11, letterSpacing: "0.2em", textTransform: "uppercase", color: T.dim, lineHeight: 1.7 }}>
         30 factions · Base + Prophecy of Kings + Codex + Thunder&apos;s Edge · tap to browse
       </div>
     </div>
@@ -2870,6 +3188,7 @@ function Stat({ k, v, sub, delay = 0 }) {
 function Archive({ archive, onBack, onClear }) {
   const [confirm, setConfirm] = useState(false);
   const [view, setView] = useState("factions");
+  const narrow = useViewport().w < NARROW;
   const totals = useMemo(() => factionTotals(archive), [archive]);
   const people = useMemo(() => commanderTotals(archive), [archive]);
   const totalMs = archive.reduce((n, g) => n + (g.durationMs || 0), 0);
@@ -2912,7 +3231,7 @@ function Archive({ archive, onBack, onClear }) {
                     key={t.id}
                     onClick={() => setView(t.id)}
                     style={{
-                      padding: "7px 13px", borderRadius: 7, fontFamily: BODY, fontSize: 11, fontWeight: 600,
+                      padding: "0 14px", minHeight: 44, borderRadius: 7, fontFamily: BODY, fontSize: 11.5, fontWeight: 600,
                       letterSpacing: "0.12em", textTransform: "uppercase",
                       border: `1px solid ${view === t.id ? T.amber : T.edge}`,
                       color: view === t.id ? T.amberHi : T.dim,
@@ -2940,25 +3259,30 @@ function Archive({ archive, onBack, onClear }) {
                       borderBottom: i === rows.length - 1 ? "none" : `1px solid ${T.edge}`,
                     }}
                   >
-                    <span style={{ fontFamily: MONO, fontSize: 12, color: T.faint, width: 20, flex: "none" }}>{i + 1}</span>
+                    {!narrow && <span style={{ fontFamily: MONO, fontSize: 12, color: T.faint, width: 20, flex: "none" }}>{i + 1}</span>}
                     {view === "factions"
-                      ? <FactionTile id={f.factionId} width={30} label={false} />
-                      : <span style={{ width: 30, flex: "none" }} />}
-                    <div style={{ width: 132, flex: "none", minWidth: 0 }}>
+                      ? <FactionTile id={f.factionId} width={34} label={false} />
+                      : null}
+                    <div style={{ width: narrow ? undefined : 140, flex: narrow ? 1 : "none", minWidth: 0 }}>
                       <div style={{ fontFamily: DISPLAY, fontSize: 14, fontWeight: 600, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {label}
                       </div>
                       <div style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint }}>
-                        {f.games} game{f.games === 1 ? "" : "s"} · {f.wins} win{f.wins === 1 ? "" : "s"}
+                        {plural(f.games, "game")} · {plural(f.wins, "win")}
                       </div>
+                      {narrow && (
+                        <div style={{ height: 5, borderRadius: 99, marginTop: 8, background: "rgba(0,0,0,0.4)", overflow: "hidden" }}>
+                          <div className="ti4-grow" style={{ width: `${(f.totalMs / maxRowMs) * 100}%`, height: "100%", background: `linear-gradient(90deg, ${T.amberLo}, ${T.amberHi})` }} />
+                        </div>
+                      )}
                     </div>
-                    <div style={{ flex: 1, minWidth: 60, height: 10, borderRadius: 99, background: "rgba(0,0,0,0.4)", border: `1px solid ${T.edge}`, overflow: "hidden" }}>
+                    <div style={{ display: narrow ? "none" : "block", flex: 1, minWidth: 60, height: 10, borderRadius: 99, background: "rgba(0,0,0,0.4)", border: `1px solid ${T.edge}`, overflow: "hidden" }}>
                       <div className="ti4-grow" style={{ "--d": `${200 + Math.min(i, 12) * 45}ms`, width: `${(f.totalMs / maxRowMs) * 100}%`, height: "100%", background: `linear-gradient(90deg, ${T.amberLo}, ${T.amberHi})`, boxShadow: "0 0 10px rgba(233,209,145,0.35)" }} />
                     </div>
-                    <div style={{ textAlign: "right", flex: "none", width: 118 }}>
+                    <div style={{ textAlign: "right", flex: "none", width: narrow ? "auto" : 196 }}>
                       <div style={{ fontFamily: MONO, fontSize: 15, color: T.amberHi, fontWeight: 600 }}>{fmtLong(f.totalMs)}</div>
                       <div style={{ fontFamily: BODY, fontSize: 10, color: T.faint }}>
-                        {fmtLong(f.totalMs / f.games)} per game{f.turns ? ` · ${fmtClock(f.totalMs / f.turns)} per turn` : ""}
+                        {fmtLong(f.totalMs / f.games)} per game{f.turns && !narrow ? ` · ${fmtClock(f.totalMs / f.turns)} per turn` : ""}
                       </div>
                     </div>
                   </div>
@@ -2977,13 +3301,13 @@ function Archive({ archive, onBack, onClear }) {
                           {new Date(g.finishedAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
                         </span>
                         {g.completed === false && (
-                          <span style={{ fontFamily: BODY, fontSize: 8.5, letterSpacing: "0.16em", textTransform: "uppercase", color: T.faint, border: `1px solid ${T.edge}`, borderRadius: 5, padding: "2px 6px" }}>
+                          <span style={{ fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint, border: `1px solid ${T.edge}`, borderRadius: 5, padding: "2px 6px" }}>
                             Unfinished
                           </span>
                         )}
                       </div>
                       <div style={{ fontFamily: BODY, fontSize: 11, color: T.faint, letterSpacing: "0.1em", textTransform: "uppercase" }}>
-                        {g.rounds} round{g.rounds === 1 ? "" : "s"} · {fmtLong(g.durationMs)}
+                        {plural(g.rounds, "round")} · {fmtLong(g.durationMs)}
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 7, flexWrap: "wrap", flex: 1 }}>
@@ -3033,6 +3357,12 @@ function Archive({ archive, onBack, onClear }) {
 function hexA(hex, a) {
   const [r, g, b] = hexToRgb(hex);
   return `rgba(${r},${g},${b},${a})`;
+}
+
+/* a blended towards b by k */
+function mix(a, b, k) {
+  const x = hexToRgb(a), y = hexToRgb(b);
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(",")})`;
 }
 
 const firstName = (n) => String(n || "").trim().split(/\s+/)[0] || "player";
@@ -3222,6 +3552,9 @@ const Wheel = React.forwardRef(function Wheel({ list }, ref) {
       ctx.shadowBlur = 8;
       ctx.drawImage(hubImg, c - sz / 2, c - sz / 2, sz, sz);
       ctx.restore();
+    } else if (iconImage("mark", () => draw())) {
+      const sz = rHub * 1.72;
+      ctx.drawImage(iconImage("mark"), c - sz / 2, c - sz / 2, sz, sz);
     } else {
       hex(c, c, rHub * 0.52);
       const gold = ctx.createLinearGradient(0, c - rHub, 0, c + rHub);
@@ -3421,9 +3754,7 @@ function CardBack({ c }) {
         <svg viewBox="0 0 100 100" style={{ width: "62%", position: "relative" }}>
           <circle cx="50" cy="50" r="46" fill="none" stroke={T.amber} strokeOpacity="0.5" strokeWidth="0.8" />
           <circle cx="50" cy="50" r="40" fill="none" stroke={T.amber} strokeOpacity="0.25" strokeWidth="0.6" strokeDasharray="2 3" />
-          <polygon points={HEX_PTS(28)} fill="none" stroke={T.amberHi} strokeOpacity="0.85" strokeWidth="1.6" />
-          <polygon points={HEX_PTS(19)} fill={T.amber} fillOpacity="0.9" />
-          <polygon points={HEX_PTS(8)} fill="#180f03" />
+          {MARK && <image href={MARK} x="13" y="13" width="74" height="74" />}
         </svg>
         <div
           style={{
@@ -3471,7 +3802,7 @@ function HoloCard({ id, height = 440, flip = false, enterDelay, tilt = true, inP
       style={{ width: w, height, position: "relative", flex: "none", touchAction: inPage ? "pan-y" : "none", perspective: 1400, "--d": enterDelay, ...style }}
     >
       <div ref={ref} className="ti4-card-tilt" style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", WebkitTransformStyle: "preserve-3d", perspective: 1400 }}>
-        <div className={flip ? "ti4-card-flip" : undefined} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", WebkitTransformStyle: "preserve-3d" }}>
+        <div className={flip ? "ti4-card-flip" : "ti4-sway"} style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", WebkitTransformStyle: "preserve-3d" }}>
           <div className="ti4-face">
             <div style={{ position: "absolute", inset: 0, clipPath: chamfer(c), background: `linear-gradient(160deg, ${T.amberHi}, ${T.amber} 38%, ${T.amberLo} 70%, ${T.amber})` }}>
               <div style={{ position: "absolute", inset: 3, clipPath: chamfer(c - 1), overflow: "hidden", background: "#05080f" }}>
@@ -3650,6 +3981,8 @@ function DraftReveal({ faction, player, round, rounds, last, onContinue }) {
 }
 
 function Draft({ onExit, onUseFactions }) {
+  const { w: vw, h: vh } = useViewport();
+  const narrow = vw < NARROW;
   const [phase, setPhase] = useState("setup");
   const [exp, setExp] = useState({ base: true, pok: true, codex: true, te: false });
   const [count, setCount] = useState(4);
@@ -3699,6 +4032,7 @@ function Draft({ onExit, onUseFactions }) {
     }));
     const queue = [];
     for (let r = 0; r < drafts; r++) for (let i = 0; i < players.length; i++) queue.push(i);
+    jump();
     transition(() => {
       setEngine({ pool: pool.slice(), players, queue, ti: 0, rounds: drafts });
       setLanded(null);
@@ -3707,18 +4041,21 @@ function Draft({ onExit, onUseFactions }) {
     }, "forward");
   };
 
+  /* Each stage keys its scroll container: unkeyed, React reuses the node and
+     the next stage opens scrolled halfway down. */
+
   /* ---------- setup ---------- */
   if (phase === "setup") {
     const ready = problems.errs.length === 0;
     return (
-      <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "28px 18px 48px", position: "relative", zIndex: 2 }}>
+      <div key="setup" className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "28px 18px 48px", position: "relative", zIndex: 2 }}>
         <div style={{ maxWidth: 1020, margin: "0 auto" }}>
           <div style={{ display: "flex", marginBottom: 20 }}>
             <Btn tone="ghost" size="sm" onClick={onExit}><Icon name="chevronLeft" size={12} width={7} />Menu</Btn>
           </div>
           <Masthead eyebrow="Twilight Imperium" title="FACTION DRAFT" sub="Spin the dial · claim the galaxy" size={38} />
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1.15fr", gap: 16, marginTop: 30 }}>
+          <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "1fr 1.15fr", gap: 16, marginTop: 30 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <Panel className="ti4-in" style={{ "--d": "160ms" }}>
                 <Eyebrow style={{ marginBottom: 16 }}>I · Expansions</Eyebrow>
@@ -3785,7 +4122,7 @@ function Draft({ onExit, onUseFactions }) {
                         <button
                           onClick={() => setOpenBans(open ? null : i)}
                           style={{
-                            display: "flex", alignItems: "center", gap: 7, padding: "7px 11px", borderRadius: 8,
+                            display: "flex", alignItems: "center", gap: 7, padding: "0 12px", minHeight: 44, borderRadius: 8,
                             border: `1px solid ${banCount ? "rgba(217,122,106,0.4)" : T.edge}`,
                             color: banCount ? T.danger : T.dim,
                             fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase",
@@ -3799,7 +4136,7 @@ function Draft({ onExit, onUseFactions }) {
                           {EXPANSIONS.filter((e) => exp[e.key]).map((e) => (
                             <div key={e.key}>
                               <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0 8px" }}>
-                                <Eyebrow style={{ fontSize: 9 }}>{e.name}</Eyebrow>
+                                <Eyebrow>{e.name}</Eyebrow>
                                 <div style={{ flex: 1, height: 1, background: T.edge }} />
                               </div>
                               <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -3816,7 +4153,7 @@ function Draft({ onExit, onUseFactions }) {
                                       }))}
                                       style={{
                                         display: "flex", alignItems: "center", gap: 6,
-                                        fontFamily: BODY, fontSize: 11.5, padding: "5px 11px 5px 6px", borderRadius: 20,
+                                        fontFamily: BODY, fontSize: 12.5, padding: "0 14px 0 9px", minHeight: 44, borderRadius: 22,
                                         border: `1px solid ${on ? "rgba(217,122,106,0.5)" : T.edge}`,
                                         background: on ? "rgba(217,122,106,0.14)" : "rgba(255,255,255,0.02)",
                                         color: on ? "#e7a99b" : T.dim,
@@ -3907,7 +4244,7 @@ function Draft({ onExit, onUseFactions }) {
     };
 
     return (
-      <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "18px 18px 40px", position: "relative", zIndex: 2 }}>
+      <div key="dial" className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "18px 18px 40px", position: "relative", zIndex: 2 }}>
         <div style={{ maxWidth: 900, margin: "0 auto" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
             <Btn tone="ghost" size="sm" onClick={() => (started ? setLeaving("menu") : onExit())}><Icon name="chevronLeft" size={12} width={7} />Menu</Btn>
@@ -4020,7 +4357,7 @@ function Draft({ onExit, onUseFactions }) {
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                     <span style={{ width: 9, height: 9, borderRadius: 99, background: pc, boxShadow: `0 0 8px ${pc}` }} />
                     <span style={{ fontFamily: DISPLAY, fontSize: 13.5, color: T.ice, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
-                    {now && <span className="ti4-in-fade" style={{ fontFamily: BODY, fontSize: 9, letterSpacing: "0.2em", textTransform: "uppercase", color: T.amberHi }}>Up</span>}
+                    {now && <span className="ti4-in-fade" style={{ fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.16em", textTransform: "uppercase", color: T.amberHi }}>Up</span>}
                     <span style={{ fontFamily: MONO, fontSize: 10, color: T.faint }}>{p.picks.length}/{engine.rounds}</span>
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
@@ -4088,13 +4425,21 @@ function Draft({ onExit, onUseFactions }) {
     };
     const n = engine.players.length;
     const handCols = n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4;
+    /* Cards as large as the hand has room for, without pushing the table
+       off the bottom of the screen. */
+    const cols = Math.max(1, Math.min(handCols, Math.floor((Math.min(1080, vw - 36) + 14) / 314)));
+    const inner = (Math.min(1080, vw - 36) - (cols - 1) * 14) / cols - 38;
+    const held = Math.max(1, ...engine.players.map((p) => p.picks.length));
+    const perRow = Math.min(held, Math.max(2, Math.floor((inner + 12) / 96)));
+    const byHeight = ((vh - 330) / Math.ceil(n / cols) - 100) * ART_RATIO;
+    const tile = Math.floor(clamp(Math.min((inner - (perRow - 1) * 12) / perRow, narrow ? 200 : Math.max(84, byHeight)), 78, 190));
     const choose = (i, id) => {
       const on = choices[i] === id;
       if (!on) Sound.lock();
       setChoices((c) => ({ ...c, [i]: on ? undefined : id }));
     };
     return (
-      <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "28px 18px 48px", position: "relative", zIndex: 2 }}>
+      <div key="hands" className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "28px 18px 48px", position: "relative", zIndex: 2 }}>
         <div style={{ maxWidth: 1080, margin: "0 auto" }}>
           <Masthead eyebrow="The dial has spoken" title="YOUR HANDS" sub="Tap one faction each to lock it in" size={34} />
 
@@ -4116,14 +4461,14 @@ function Draft({ onExit, onUseFactions }) {
                 >
                   <div style={{ height: 4, background: pc, boxShadow: `0 0 16px ${pc}` }} />
                   <div style={{ padding: "16px 18px 18px" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 3 }}>
-                      <span style={{ width: 12, height: 12, borderRadius: 99, background: pc, boxShadow: `0 0 10px ${pc}` }} />
-                      <span style={{ fontFamily: DISPLAY, fontSize: 18, fontWeight: 700, color: T.ice }}>{p.name}</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 14 }}>
+                      <span style={{ width: 12, height: 12, borderRadius: 99, background: pc, boxShadow: `0 0 10px ${pc}`, flex: "none" }} />
+                      <span style={{ fontFamily: DISPLAY, fontSize: 18, fontWeight: 700, color: T.ice, flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+                      <span key={chosen || "open"} className="ti4-in-fade" style={{ fontFamily: BODY, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: chosen ? T.amberHi : T.faint, whiteSpace: "nowrap" }}>
+                        {chosen ? `Locked in: ${factionOf(chosen).short}` : `Choose one of ${p.picks.length}`}
+                      </span>
                     </div>
-                    <div key={chosen || "open"} className="ti4-in-fade" style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.2em", textTransform: "uppercase", color: chosen ? T.amberHi : T.faint, marginBottom: 16 }}>
-                      {chosen ? `Locked in: ${factionOf(chosen).short}` : `Choose one of ${p.picks.length}`}
-                    </div>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "flex-start" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
                       {p.picks.map((f, k) => {
                         const on = chosen === f.id;
                         const off = chosen && !on;
@@ -4142,7 +4487,7 @@ function Draft({ onExit, onUseFactions }) {
                                 filter: on ? `drop-shadow(0 12px 22px ${hexA(T.amber, 0.45)})` : "none",
                               }}
                             >
-                              <FactionTile id={f.id} width={84} dim={off} glow={on}>
+                              <FactionTile id={f.id} width={tile} dim={off} glow={on}>
                                 {on && (
                                   <div
                                     className="ti4-locked-stamp"
@@ -4314,11 +4659,11 @@ function Setup({ onStart, onExit, prefill }) {
                   <button
                     onClick={() => setSpeakerSeat(i)}
                     style={{
-                      fontFamily: BODY, fontSize: 9.5, letterSpacing: "0.16em", textTransform: "uppercase", fontWeight: 700,
-                      padding: "5px 10px", borderRadius: 6,
+                      fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", fontWeight: 700,
+                      padding: "0 12px", minHeight: 44, borderRadius: 8,
                       border: `1px solid ${isSpeaker ? T.amber : T.edge}`,
-                      color: isSpeaker ? T.amberHi : T.faint,
-                      background: isSpeaker ? "rgba(201,162,75,0.14)" : "transparent",
+                      color: isSpeaker ? T.amberHi : T.dim,
+                      background: isSpeaker ? "rgba(44,36,20,0.86)" : "rgba(4,6,13,0.55)",
                     }}
                   >
                     Speaker
@@ -4401,7 +4746,7 @@ function Setup({ onStart, onExit, prefill }) {
                   key={v}
                   onClick={() => setVpLimit(v)}
                   style={{
-                    padding: "8px 14px", borderRadius: 7, fontFamily: MONO, fontSize: 13,
+                    minWidth: 48, minHeight: 44, borderRadius: 7, fontFamily: MONO, fontSize: 13.5,
                     border: `1px solid ${vpLimit === v ? T.amber : T.edge}`,
                     color: vpLimit === v ? T.amberHi : T.dim,
                     background: vpLimit === v ? "rgba(201,162,75,0.14)" : "transparent",
@@ -4420,7 +4765,7 @@ function Setup({ onStart, onExit, prefill }) {
                   key={v}
                   onClick={() => setApAlert(v)}
                   style={{
-                    padding: "8px 12px", borderRadius: 7, fontFamily: MONO, fontSize: 12,
+                    minWidth: 46, minHeight: 44, borderRadius: 7, fontFamily: MONO, fontSize: 13,
                     border: `1px solid ${apAlertSeconds === v ? T.amber : T.edge}`,
                     color: apAlertSeconds === v ? T.amberHi : T.dim,
                     background: apAlertSeconds === v ? "rgba(201,162,75,0.14)" : "transparent",
@@ -4479,15 +4824,16 @@ const PHASE_LABEL = { strategy: "Strategy", action: "Action", status: "Status", 
 /* Actions that change the screen wholesale, and so animate the change. */
 const PHASE_ACTIONS = new Set(["BEGIN_ACTION_PHASE", "BEGIN_STATUS_PHASE", "BEGIN_AGENDA_PHASE", "NEXT_ROUND", "END_GAME"]);
 
-function IconBtn({ glyph, onClick, disabled, label, strong }) {
+function IconBtn({ glyph, onClick, disabled, label, strong, turn }) {
   return (
     <button
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       title={label}
       aria-label={label}
+      className={turn ? "ti4-turn" : undefined}
       style={{
-        width: 44, height: 44, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
+        "--turn": turn, width: 44, height: 44, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
         border: `1px solid ${!disabled && strong ? T.edgeUp : T.edge}`,
         background: !disabled && strong ? "rgba(201,162,75,0.12)" : "rgba(0,0,0,0.3)",
         color: disabled ? T.faint : strong ? T.amberHi : T.dim,
@@ -4502,25 +4848,44 @@ function IconBtn({ glyph, onClick, disabled, label, strong }) {
 function TopBar({ state, dispatch, clock, onUndo, onRedo, canUndo, canRedo, onMenu, onScores, battle, onToggleBattle }) {
   const paused = !!state.pausedAt;
   const lead = Math.max(...state.players.map((q) => q.vp));
+  const narrow = useViewport().w < NARROW;
+  const at = Object.keys(PHASE_LABEL).indexOf(state.phase);
   return (
     <div
       style={{
-        display: "flex", alignItems: "center", gap: 16, padding: "0 14px", height: 64, flex: "none",
+        display: "flex", alignItems: "center", gap: narrow ? 8 : 16, flexWrap: narrow ? "wrap" : "nowrap",
+        padding: narrow ? "8px 12px" : "0 14px", height: narrow ? undefined : 64, flex: "none",
         borderBottom: `1px solid ${T.edge}`,
         background: "rgba(6,10,19,0.86)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)",
       }}
     >
-      <div style={{ display: "flex", alignItems: "baseline", gap: 11, flex: "none" }}>
-        <span style={{ fontFamily: MONO, fontSize: 12, color: T.amber, fontWeight: 600 }}>R{state.round}</span>
-        <span key={state.phase} className="ti4-in-left" style={{ fontFamily: DISPLAY, fontSize: 14, fontWeight: 600, color: T.ice, letterSpacing: "0.06em" }}>
-          {PHASE_LABEL[state.phase]}
-        </span>
+      <div style={{ flex: "none", width: narrow ? 92 : 104 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 9 }}>
+          <span style={{ fontFamily: MONO, fontSize: 13, color: T.amber, fontWeight: 600 }}>R{state.round}</span>
+          <span key={state.phase} className="ti4-in-left" style={{ fontFamily: DISPLAY, fontSize: narrow ? 13 : 14.5, fontWeight: 600, color: T.ice, letterSpacing: "0.05em" }}>
+            {PHASE_LABEL[state.phase]}
+          </span>
+        </div>
+        {/* where in the round we are: four phases, the current one lit */}
+        <div style={{ display: "flex", gap: 4, marginTop: 7 }} aria-hidden="true">
+          {Object.keys(PHASE_LABEL).map((k, i) => (
+            <span
+              key={k}
+              style={{
+                flex: 1, height: 3, borderRadius: 99,
+                background: i === at ? T.amberHi : i < at ? T.amberLo : "rgba(201,162,75,0.16)",
+                boxShadow: i === at ? `0 0 9px ${hexA(T.amberHi, 0.8)}` : "none",
+                transition: "background 600ms, box-shadow 600ms",
+              }}
+            />
+          ))}
+        </div>
       </div>
 
       <button
         onClick={() => dispatch({ type: paused ? "RESUME" : "PAUSE" })}
         title={paused ? "Resume" : "Pause"}
-        style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 11px", borderRadius: 8, border: `1px solid ${paused ? T.amber : T.edge}`, flex: "none" }}
+        style={{ display: "flex", alignItems: "center", gap: 7, padding: "0 11px", minHeight: 44, borderRadius: 8, border: `1px solid ${paused ? T.amber : T.edge}`, flex: "none" }}
       >
         <Icon name={paused ? "play" : "pause"} size={13} color={paused ? T.amberHi : T.faint} width={6} />
         <span style={{ fontFamily: MONO, fontSize: 13, color: paused ? T.amberHi : T.dim, fontWeight: 600 }}>{fmtClock(clock.game)}</span>
@@ -4533,7 +4898,7 @@ function TopBar({ state, dispatch, clock, onUndo, onRedo, canUndo, canRedo, onMe
         aria-label={battle ? "Battle mode on" : "Battle mode off"}
         title={battle ? "Battle mode: on" : "Battle mode"}
         style={{
-          display: "flex", alignItems: "center", gap: 7, padding: "6px 10px", borderRadius: 8, flex: "none",
+          display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "0 11px", minHeight: 44, minWidth: 44, borderRadius: 8, flex: "none", order: narrow ? 4 : undefined,
           border: `1px solid ${battle ? "rgba(217,122,106,0.6)" : T.edge}`,
           background: battle ? "rgba(217,122,106,0.14)" : "transparent",
           color: battle ? "#f0b4a6" : T.faint,
@@ -4541,12 +4906,16 @@ function TopBar({ state, dispatch, clock, onUndo, onRedo, canUndo, canRedo, onMe
         }}
       >
         <Icon name="battle" size={14} width={6} />
-        <span style={{ fontFamily: BODY, fontSize: 9.5, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase" }}>
-          Battle
-        </span>
+        {!narrow && (
+          <span style={{ fontFamily: BODY, fontSize: 10.5, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase" }}>
+            Battle
+          </span>
+        )}
       </button>
 
-      <button onClick={onScores} className="ti4-scroll" style={{ flex: 1, display: "flex", gap: 6, overflowX: "auto", justifyContent: "center" }}>
+      {narrow && <div style={{ flex: 1 }} />}
+      {narrow && <div style={{ order: 2, flexBasis: "100%", height: 0 }} />}
+      <button onClick={onScores} aria-label="Scores" className="ti4-scroll" style={{ flex: 1, minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", gap: 6, overflowX: "auto", justifyContent: "safe center", padding: 0, order: narrow ? 3 : undefined }}>
         {state.players.map((p) => {
           const c = colorOf(p.colorId).hex;
           const top = p.vp === lead && p.vp > 0;
@@ -4559,15 +4928,15 @@ function TopBar({ state, dispatch, clock, onUndo, onRedo, canUndo, canRedo, onMe
               }}
             >
               <Sigil id={p.factionId} size={19} color={c} width={7} />
-              <span key={p.vp} className="ti4-num-pop" style={{ fontFamily: MONO, fontSize: 15, fontWeight: 600, color: top ? T.amberHi : T.ice }}>{p.vp}</span>
+              <span style={{ fontFamily: MONO, fontSize: 15, fontWeight: 600, color: top ? T.amberHi : T.ice }}><Roll value={p.vp} /></span>
             </div>
           );
         })}
       </button>
 
       <div style={{ display: "flex", gap: 6, flex: "none" }}>
-        <IconBtn label="Undo" glyph={<Icon name="undo" size={19} width={5} />} onClick={onUndo} disabled={!canUndo} strong />
-        <IconBtn label="Redo" glyph={<Icon name="redo" size={19} width={5} />} onClick={onRedo} disabled={!canRedo} />
+        <IconBtn label="Undo" glyph={<Icon name="undo" size={19} width={5} />} onClick={onUndo} disabled={!canUndo} strong turn="-80deg" />
+        <IconBtn label="Redo" glyph={<Icon name="redo" size={19} width={5} />} onClick={onRedo} disabled={!canRedo} turn="80deg" />
         <IconBtn label="Menu" glyph={<Icon name="menu" size={19} width={5} />} onClick={onMenu} />
       </div>
     </div>
@@ -4579,11 +4948,12 @@ function TopBar({ state, dispatch, clock, onUndo, onRedo, canUndo, canRedo, onMe
    ============================================================ */
 function ScoresPanel({ open, onClose, state, dispatch, onEnd }) {
   return (
-    <Modal open={open} onClose={onClose} title="Scores" width={580}>
+    <Modal open={open} onClose={onClose} title="Scores" width={620}>
+      <div style={{ padding: "2px 4px 20px" }}><Race state={state} compact /></div>
       <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
         {state.players.map((p) => (
-          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 14px", background: "rgba(0,0,0,0.28)", border: `1px solid ${T.edge}`, borderRadius: 10 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", justifyContent: "space-between", padding: "12px 14px", background: "rgba(0,0,0,0.28)", border: `1px solid ${T.edge}`, borderRadius: 10 }}>
+            <div style={{ flex: "1 1 170px", minWidth: 0 }}>
               <PlayerMark player={p} size={30} showName />
               <div style={{ fontFamily: MONO, fontSize: 11, color: T.faint, marginTop: 5, marginLeft: 41 }}>
                 {fmtClock(p.totalMs)} at the table
@@ -4634,14 +5004,57 @@ function currentPicker(state) {
   return null;
 }
 
+/* Who picks when, start to finish, so nobody has to ask. */
+function PickOrder({ state }) {
+  const per = picksPerPlayer(state.players.length);
+  const ring = speakerOrder(state);
+  const owned = (id) => Object.values(state.cards).filter((c) => c.ownerId === id).length;
+  const slots = [];
+  for (let k = 0; k < per; k++) for (const p of ring) slots.push({ p, k, done: owned(p.id) > k });
+  const now = slots.findIndex((x) => !x.done);
+  return (
+    <div className="ti4-in" style={{ "--d": "420ms", marginTop: 22, textAlign: "center" }}>
+      <Eyebrow>Picking order</Eyebrow>
+      <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 10, marginTop: 14 }}>
+        {slots.map((x, i) => {
+          const on = i === now;
+          return (
+            <div
+              key={`${x.p.id}-${x.k}`}
+              style={{
+                width: 84, display: "flex", flexDirection: "column", alignItems: "center", gap: 7,
+                opacity: x.done ? 0.38 : 1, transform: on ? "translateY(-4px) scale(1.12)" : "none",
+                transition: "opacity 500ms, transform 520ms var(--e-spring)",
+              }}
+            >
+              <Crest factionId={x.p.factionId} color={colorOf(x.p.colorId).hex} size={48} state={on ? "active" : i === now + 1 ? "next" : null} />
+              <div style={{ fontFamily: BODY, fontSize: 12, fontWeight: 600, color: on ? T.amberHi : T.dim, maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {x.p.name}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function StrategyPhase({ state, dispatch }) {
   const picker = currentPicker(state);
   const done = !picker;
   const [swapA, setSwapA] = useState(null);
   const naalu = state.players.find((p) => p.factionId === "naalu");
   const zeroHolder = state.players.find((p) => p.id === state.zeroTokenId);
+  const { w: vw, h: vh } = useViewport();
+  const narrow = vw < NARROW;
+  /* The same height whether cards are being picked or resolved, so the board
+     holds still when the last one goes. */
+  const cardH = narrow ? 104 : Math.round(clamp((vh - 420) / 2, 118, 206));
+  const tall = cardH >= 150;
+  const nameSize = clamp((((Math.min(vw, 1400) - 36) / (narrow ? 2 : 4)) - 50) * 0.088, 13, tall ? 18.5 : 16);
+  const pickerRef = useRef(null);
 
-  const onCard = (n) => {
+  const onCard = (n, el) => {
     const card = state.cards[n];
     if (card.ownerId) {
       if (done && swapA !== null) {
@@ -4651,7 +5064,10 @@ function StrategyPhase({ state, dispatch }) {
       else dispatch({ type: "UNPICK_CARD", n });
       return;
     }
-    if (picker) dispatch({ type: "PICK_CARD", playerId: picker.id, n });
+    if (picker) {
+      fly(pickerRef.current, el, colorOf(picker.colorId).hex);
+      dispatch({ type: "PICK_CARD", playerId: picker.id, n });
+    }
   };
 
   return (
@@ -4659,7 +5075,9 @@ function StrategyPhase({ state, dispatch }) {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 16, minHeight: 56, marginBottom: 16 }}>
         {picker ? (
           <div key={picker.id} className="ti4-in-left" style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <Crest factionId={picker.factionId} color={colorOf(picker.colorId).hex} size={52} state="active" />
+            <div ref={pickerRef} style={{ width: 52, height: 52 }}>
+              <Crest factionId={picker.factionId} color={colorOf(picker.colorId).hex} size={52} state="active" />
+            </div>
             <div>
               <Eyebrow>Choosing now</Eyebrow>
               <div style={{ fontFamily: DISPLAY, fontSize: 20, fontWeight: 600, color: T.ice, marginTop: 4 }}>{picker.name}</div>
@@ -4673,7 +5091,7 @@ function StrategyPhase({ state, dispatch }) {
         )}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: narrow ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))", gap: narrow ? 9 : 12 }}>
         {STRATEGIES.map((s, si) => {
           const card = state.cards[s.n];
           const owner = state.players.find((p) => p.id === card.ownerId);
@@ -4681,25 +5099,30 @@ function StrategyPhase({ state, dispatch }) {
           return (
             <button
               key={s.n}
-              onClick={() => onCard(s.n)}
+              onClick={(e) => onCard(s.n, e.currentTarget)}
               data-n={s.n}
-              className="ti4-in ti4-watermark"
+              className="ti4-deal"
               style={{
-                "--d": `${si * 45}ms`, "--wm": s.hex,
-                position: "relative", overflow: "hidden",
-                textAlign: "left", padding: "14px 15px 13px", borderRadius: 11, minHeight: 118,
+                "--d": `${si * 55}ms`,
+                position: "relative", overflow: "hidden", isolation: "isolate",
+                textAlign: "left", padding: tall ? "17px 18px 16px" : "13px 14px 12px", borderRadius: 13, minHeight: cardH, minWidth: 0,
                 background: owner
-                  ? `linear-gradient(180deg, ${T.hullUp}, ${T.hull})`
-                  : `linear-gradient(135deg, ${hexA(s.hex, 0.13)}, rgba(0,0,0,0.3) 62%)`,
-                border: `1px solid ${selected ? T.amberHi : owner ? T.edgeUp : T.edge}`,
-                borderLeft: `3px solid ${s.hex}`,
-                opacity: owner && !done ? 0.72 : 1,
+                  ? `linear-gradient(160deg, ${hexA(s.hex, 0.16)}, ${T.hull} 55%)`
+                  : `radial-gradient(120% 130% at 88% 100%, ${hexA(s.hex, 0.36)}, ${hexA(s.hex, 0.07)} 58%), linear-gradient(180deg, ${T.hullUp}, ${T.hull})`,
+                border: `1px solid ${selected ? T.amberHi : owner ? T.edgeUp : hexA(s.hex, 0.42)}`,
+                opacity: owner && !done ? 0.8 : 1,
                 display: "flex", flexDirection: "column", justifyContent: "space-between",
                 boxShadow: selected
                   ? `0 0 0 1px ${T.amberHi}, 0 0 30px -6px ${hexA(T.amberHi, 0.7)}`
-                  : owner ? `0 14px 34px rgba(0,0,0,0.35), inset 3px 0 22px -12px ${s.hex}` : "0 14px 34px rgba(0,0,0,0.35)",
+                  : `0 14px 34px rgba(0,0,0,0.38), inset 0 1px 0 ${hexA(s.hex, 0.5)}`,
               }}
             >
+              {!owner && (
+                <StrategyMark
+                  n={s.n} size={Math.round(cardH * 0.72)} color={s.hex} width={2}
+                  style={{ position: "absolute", right: tall ? 16 : 8, bottom: tall ? 14 : 8, opacity: 0.55, zIndex: -1, filter: `drop-shadow(0 0 12px ${hexA(s.hex, 0.55)})` }}
+                />
+              )}
               {/* the owner's character, looking out from behind the card */}
               {owner && (
                 <div
@@ -4707,22 +5130,22 @@ function StrategyPhase({ state, dispatch }) {
                   className="ti4-art-in"
                   aria-hidden="true"
                   style={{
-                    position: "absolute", top: 0, bottom: 0, right: 0, width: "56%", pointerEvents: "none",
-                    WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 70%)", maskImage: "linear-gradient(90deg, transparent 0%, #000 70%)",
+                    position: "absolute", top: 0, bottom: 0, right: 0, width: "62%", pointerEvents: "none", zIndex: -1, animationDelay: "340ms",
+                    WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 74%)", maskImage: "linear-gradient(90deg, transparent 0%, #000 74%)",
                   }}
                 >
-                  <FactionArt id={owner.factionId} style={{ position: "absolute", inset: 0, opacity: 0.5, backgroundPosition: "center 18%" }} />
+                  <FactionArt id={owner.factionId} style={{ position: "absolute", inset: 0, opacity: 0.72, backgroundPosition: "center 16%" }} />
                 </div>
               )}
-              <div style={{ display: "flex", alignItems: "baseline", gap: 10, position: "relative" }}>
-                <span style={{ fontFamily: MONO, fontSize: 26, fontWeight: 600, color: s.hex, lineHeight: 1 }}>{s.n}</span>
-                <span style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, letterSpacing: "0.04em", color: T.ice }}>{s.name}</span>
+              <div style={{ display: "flex", alignItems: "baseline", gap: narrow ? 8 : 11, minWidth: 0 }}>
+                <span style={{ fontFamily: MONO, fontSize: tall && vw >= 900 ? 34 : 25, fontWeight: 600, color: s.hex, lineHeight: 1, textShadow: `0 0 18px ${hexA(s.hex, 0.5)}` }}>{s.n}</span>
+                <span style={{ fontFamily: DISPLAY, fontSize: nameSize, fontWeight: 600, letterSpacing: "0.02em", color: T.ice, textShadow: "0 1px 8px rgba(4,6,13,0.95)" }}>{s.name}</span>
               </div>
               <div style={{ marginTop: 12, position: "relative" }}>
                 {owner ? (
-                  <div key={owner.id} className="ti4-in-left" style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                    <Sigil id={owner.factionId} size={26} color={colorOf(owner.colorId).hex} width={6} />
-                    <span style={{ fontFamily: BODY, fontSize: 12.5, fontWeight: 600, color: T.ice, textShadow: "0 1px 6px rgba(0,0,0,0.9)" }}>{owner.name}</span>
+                  <div key={owner.id} className="ti4-in-left" style={{ "--d": "400ms", display: "flex", alignItems: "center", gap: 10 }}>
+                    <Sigil id={owner.factionId} size={tall ? 34 : 26} color={colorOf(owner.colorId).hex} width={6} />
+                    <span style={{ fontFamily: BODY, fontSize: tall ? 15 : 13, fontWeight: 600, color: T.ice, textShadow: "0 1px 6px rgba(0,0,0,0.9)" }}>{owner.name}</span>
                   </div>
                 ) : card.tg > 0 ? (
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -4732,7 +5155,7 @@ function StrategyPhase({ state, dispatch }) {
                     <span style={{ fontFamily: MONO, fontSize: 12, color: T.amberHi, marginLeft: 2 }}>+{card.tg} TG</span>
                   </div>
                 ) : (
-                  <span style={{ fontFamily: BODY, fontSize: 11, color: T.faint, letterSpacing: "0.14em", textTransform: "uppercase" }}>Available</span>
+                  <span style={{ fontFamily: BODY, fontSize: 11.5, color: T.dim, letterSpacing: "0.14em", textTransform: "uppercase" }}>Available</span>
                 )}
               </div>
             </button>
@@ -4740,8 +5163,10 @@ function StrategyPhase({ state, dispatch }) {
         })}
       </div>
 
+      {!done && <PickOrder state={state} />}
+
       {done && (
-        <div className="ti4-rise" style={{ marginTop: 16, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div className="ti4-rise" style={{ marginTop: 16, display: "grid", gridTemplateColumns: narrow ? "minmax(0, 1fr)" : "1fr 1fr", gap: 12 }}>
           <Panel pad={16}>
             <Eyebrow>Initiative 0 token</Eyebrow>
             <div style={{ fontFamily: BODY, fontSize: 12.5, color: T.dim, margin: "9px 0 13px", lineHeight: 1.55 }}>
@@ -4757,7 +5182,7 @@ function StrategyPhase({ state, dispatch }) {
                     key={p.id}
                     onClick={() => dispatch({ type: "SET_ZERO_TOKEN", playerId: on ? null : p.id })}
                     style={{
-                      display: "flex", alignItems: "center", gap: 7, padding: "8px 12px", borderRadius: 8,
+                      display: "flex", alignItems: "center", gap: 7, padding: "0 13px", minHeight: 44, borderRadius: 8,
                       border: `1px solid ${on ? T.amber : T.edge}`,
                       background: on ? "rgba(201,162,75,0.14)" : "rgba(0,0,0,0.28)",
                     }}
@@ -4803,7 +5228,51 @@ function StrategyPhase({ state, dispatch }) {
 /* ============================================================
    ACTION PHASE — the seating ring
    ============================================================ */
+/* The turn travelling round the table: a comet leaves the seat that just
+   acted and follows the ring to the next one, in that player's colour. From
+   the last seat back to the first it goes the long way, under the table, so
+   a new lap looks like one. Undo sends it back the way it came. */
+const COMET = 26;
+function Comet({ from, to, w, h, color, trip }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!trip || !el || !el.children || !w || !h || reducedMotion()) return;
+    const ang = (s) => Math.atan2(s.y - 50, s.x - 50);
+    const a0 = ang(from);
+    let a1 = ang(to);
+    if (steppingBack()) { while (a1 > a0) a1 -= Math.PI * 2; if (a0 - a1 > Math.PI) a1 = ang(to); }
+    else while (a1 < a0) a1 += Math.PI * 2;
+    const dur = clamp(340 + Math.abs(a1 - a0) * 260, 480, 1150);
+    const pt = (t) => {
+      const e = t * t * (3 - 2 * t), a = a0 + (a1 - a0) * e;
+      return `translate3d(${((0.5 + 0.5 * Math.cos(a)) * w).toFixed(1)}px,${((0.5 + 0.5 * Math.sin(a)) * h).toFixed(1)}px,0)`;
+    };
+    const running = [];
+    [...el.children].forEach((dot, i) => {
+      if (!dot.animate) return;
+      const size = 1 - i / COMET, frames = [];
+      for (let k = 0; k <= 32; k++) {
+        const t = k / 32;
+        frames.push({ transform: `${pt(t)} scale(${size.toFixed(2)})`, opacity: Math.min(1, t * 8) * Math.min(1, (1 - t) * 7) * size * size });
+      }
+      running.push(dot.animate(frames, { duration: dur, delay: i * 7, easing: "linear" }));
+    });
+    return () => running.forEach((x) => x.cancel());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trip]);
+  return (
+    <div ref={ref} aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+      {Array.from({ length: COMET }).map((_, i) => (
+        <i key={i} style={{ position: "absolute", left: -9, top: -9, width: 18, height: 18, borderRadius: 99, opacity: 0, willChange: "transform", background: `radial-gradient(circle, #fff 0%, ${color} 34%, ${hexA(color, 0)} 70%)` }} />
+      ))}
+    </div>
+  );
+}
+
 function ActionPhase({ state, dispatch, clock }) {
+  const { w: vw } = useViewport();
+  const narrow = vw < NARROW;
   const order = initiativeOrder(state);
   const active = order[state.activeIndex] || null;
   const livePlayer = active ? state.players.find((p) => p.id === active.id) : null;
@@ -4850,6 +5319,10 @@ function ActionPhase({ state, dispatch, clock }) {
     if (n === 3) setPoliticsFor(livePlayer);
   };
 
+  /* the last hand-over, for the comet; settled during render like Roll */
+  const seat = useRef({ at: state.activeIndex, from: state.activeIndex, trip: 0 });
+  if (seat.current.at !== state.activeIndex) seat.current = { at: state.activeIndex, from: seat.current.at, trip: seat.current.trip + 1 };
+
   const nextUp = (() => {
     for (let step = 1; step <= order.length; step++) {
       const cand = order[(state.activeIndex + step) % order.length];
@@ -4882,6 +5355,14 @@ function ActionPhase({ state, dispatch, clock }) {
               background: "radial-gradient(ellipse at center, rgba(201,162,75,0.05) 0%, rgba(4,6,13,0) 62%)",
             }}
           />
+          {livePlayer && (
+            <Comet
+              from={seatSlots(order.length)[seat.current.from] || { x: 50, y: 0 }}
+              to={seatSlots(order.length)[state.activeIndex] || { x: 50, y: 0 }}
+              w={ring.w - 2 * SEAT_PAD_X} h={ring.h - SEAT_PAD_TOP - SEAT_PAD_BOTTOM}
+              color={colorOf(livePlayer.colorId).hex} trip={seat.current.trip}
+            />
+          )}
         {/* Turn order reads left to right along the top of the ring:
             first to act on the left, last on the right. */}
         {(() => {
@@ -4913,11 +5394,12 @@ function ActionPhase({ state, dispatch, clock }) {
                 <div
                   className={isActive ? "ti4-seat-on" : undefined}
                   style={{
+                    animationDelay: seat.current.trip ? "440ms" : undefined,
                     position: "relative", width: 58, height: 58,
                     display: "flex", alignItems: "center", justifyContent: "center",
                   }}
                 >
-                  {isActive && <span className="ti4-shock" style={{ inset: 4 }} />}
+                  {isActive && <span className="ti4-shock ti4-shock-land" style={{ inset: 4 }} />}
                   <Crest
                     factionId={p.factionId}
                     color={c}
@@ -4944,7 +5426,7 @@ function ActionPhase({ state, dispatch, clock }) {
                         position: "absolute", top: -17, left: "50%", transform: "translateX(-50%)",
                         padding: "2px 8px", borderRadius: 20, whiteSpace: "nowrap",
                         background: "rgba(6,10,19,0.94)", border: `1px solid ${T.amber}`,
-                        color: T.amberHi, fontFamily: BODY, fontSize: 8, fontWeight: 700, letterSpacing: "0.18em",
+                        color: T.amberHi, fontFamily: BODY, fontSize: 9, fontWeight: 700, letterSpacing: "0.14em",
                       }}
                     >
                       SPEAKER
@@ -4954,7 +5436,7 @@ function ActionPhase({ state, dispatch, clock }) {
 
                 <div
                   style={{
-                    fontFamily: DISPLAY, fontSize: 12.5, fontWeight: 600, color: isActive ? T.ice : T.dim,
+                    fontFamily: DISPLAY, fontSize: 13, fontWeight: 600, color: isActive ? T.ice : T.dim,
                     textAlign: "center", lineHeight: 1.2, width: "100%", marginTop: 2,
                     whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
                   }}
@@ -4987,14 +5469,14 @@ function ActionPhase({ state, dispatch, clock }) {
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                  <span style={{ fontFamily: MONO, fontSize: 12, color: T.ice }}>{p.vp}</span>
-                  <span style={{ fontFamily: BODY, fontSize: 9, letterSpacing: "0.14em", color: T.faint }}>VP</span>
+                  <span style={{ fontFamily: MONO, fontSize: 13, color: T.ice }}><Roll value={p.vp} /></span>
+                  <span style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.12em", color: T.faint }}>VP</span>
                 </div>
 
                 <div
                   data-seat-status={p.id}
                   style={{
-                    fontFamily: BODY, fontSize: 9, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase",
+                    fontFamily: BODY, fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase",
                     padding: "2px 8px", borderRadius: 20, whiteSpace: "nowrap",
                     color: isActive ? "#1a1305" : isNext ? T.amberHi : T.faint,
                     background: isActive ? `linear-gradient(180deg, ${T.amberHi}, ${T.amber})` : "transparent",
@@ -5030,17 +5512,20 @@ function ActionPhase({ state, dispatch, clock }) {
             >
               {/* the active faction's character, behind the clock */}
               <div key={livePlayer.id} className="ti4-art-in" aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: -1 }}>
-                <FactionArt id={livePlayer.factionId} className="ti4-kenburns" style={{ position: "absolute", inset: 0, opacity: 0.42, backgroundPosition: "center 20%" }} />
-                <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${hexA(T.hullHi, 0.35)} 0%, ${hexA(T.hullSolid, 0.82)} 58%, ${T.hullSolid} 100%)` }} />
+                <FactionArt id={livePlayer.factionId} className="ti4-kenburns" style={{ position: "absolute", inset: 0, opacity: 0.66, backgroundPosition: "center 20%" }} />
+                <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${hexA(T.hullHi, 0.12)} 0%, ${hexA(T.hullSolid, 0.74)} 56%, ${hexA(T.hullSolid, 0.96)} 100%)` }} />
               </div>
               <div key={`c${livePlayer.id}`} className="ti4-in-scale" style={{ display: "flex", justifyContent: "center", marginBottom: card.sigil > 50 ? 10 : 6 }}>
-                <Crest factionId={livePlayer.factionId} color={colorOf(livePlayer.colorId).hex} size={card.sigil} state="active" />
+                <Crest
+                  factionId={livePlayer.factionId} color={colorOf(livePlayer.colorId).hex} size={card.sigil} state="active"
+                  progress={state.options.turnTimers && state.options.apAlertSeconds > 0 ? turnMs / (state.options.apAlertSeconds * 1000) : null}
+                />
               </div>
               <div key={`n${livePlayer.id}`} className="ti4-in" style={{ "--d": "80ms", fontFamily: DISPLAY, fontSize: card.sigil > 50 ? 20 : 17, fontWeight: 700, color: T.ice, letterSpacing: "0.03em", textShadow: "0 2px 12px rgba(0,0,0,0.8)" }}>
                 {livePlayer.name}
               </div>
               {card.faction && (
-                <div style={{ fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.18em", textTransform: "uppercase", color: T.faint, marginTop: 6 }}>
+                <div style={{ fontFamily: BODY, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: T.dim, marginTop: 6 }}>
                   {factionOf(livePlayer.factionId)?.name}
                 </div>
               )}
@@ -5052,7 +5537,7 @@ function ActionPhase({ state, dispatch, clock }) {
                   {card.total && (
                     <div style={{ display: "flex", alignItems: "baseline", justifyContent: "center", gap: 7, marginTop: 5, opacity: 0.62 }}>
                       <span style={{ fontFamily: MONO, fontSize: 13, color: T.dim }}>{fmtClock(livePlayer.totalMs + turnMs)}</span>
-                      <span style={{ fontFamily: BODY, fontSize: 8.5, letterSpacing: "0.22em", textTransform: "uppercase", color: T.faint }}>total</span>
+                      <span style={{ fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint }}>total</span>
                     </div>
                   )}
                 </>
@@ -5087,8 +5572,8 @@ function ActionPhase({ state, dispatch, clock }) {
               <div style={{ fontFamily: DISPLAY, fontSize: 16, fontWeight: 700, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {livePlayer.name}
               </div>
-              <div style={{ fontFamily: BODY, fontSize: 9.5, letterSpacing: "0.18em", textTransform: "uppercase", color: T.faint }}>
-                {factionOf(livePlayer.factionId)?.short} · playing now
+              <div style={{ fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint }}>
+                {factionLine(livePlayer)}
               </div>
             </div>
             {state.options.turnTimers && (
@@ -5108,16 +5593,16 @@ function ActionPhase({ state, dispatch, clock }) {
       {/* The ring already shows the order of play. The strip only appears
           when the window is too narrow for the ring to draw at all. */}
       {card.mode === "banner" && (
-      <div style={{ flex: "none", padding: "0 16px 12px" }}>
+      <div className="ti4-scroll" style={{ flex: "0 1 auto", minHeight: 0, overflowY: "auto", padding: "0 16px 12px" }}>
         <Eyebrow style={{ marginBottom: 8 }}>Turn order · round {state.round}</Eyebrow>
-        <div className="ti4-scroll" style={{ display: "flex", alignItems: "stretch", overflowX: "auto", paddingBottom: 2 }}>
+        <div className="ti4-scroll" style={{ display: "flex", flexDirection: narrow ? "column" : "row", gap: narrow ? 7 : 0, alignItems: "stretch", overflowX: narrow ? "visible" : "auto", paddingBottom: 2 }}>
           {order.map((p, i) => {
             const init = initiativeOf(state, p.id);
             const isActive = active && p.id === active.id;
             const isNext = p.id === nextUp && !isActive;
             return (
               <React.Fragment key={p.id}>
-                {i > 0 && (
+                {i > 0 && !narrow && (
                   <div style={{ display: "flex", alignItems: "center", padding: "0 7px", flex: "none" }}>
                     <Icon name="chevronRight" size={13} color={T.faint} width={7} />
                   </div>
@@ -5173,7 +5658,7 @@ function ActionPhase({ state, dispatch, clock }) {
                           );
                         })}
                       {p.passed && (
-                        <span style={{ fontFamily: BODY, fontSize: 9, letterSpacing: "0.16em", textTransform: "uppercase", color: T.faint }}>Passed</span>
+                        <span style={{ fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint }}>Passed</span>
                       )}
                     </div>
                   </div>
@@ -5185,22 +5670,26 @@ function ActionPhase({ state, dispatch, clock }) {
       </div>
       )}
 
+      {card.mode === "banner" && <div style={{ flex: 1 }} />}
+
       {!allPassed && livePlayer && (
         <div style={{ borderTop: `1px solid ${T.edge}`, background: "rgba(6,10,19,0.9)", flex: "none" }}>
-          <div style={{ display: "flex", alignItems: "stretch", gap: 10, padding: "14px 16px", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "stretch", gap: 10, padding: narrow ? "12px 12px 10px" : "14px 16px", flexWrap: narrow ? "wrap" : "nowrap" }}>
             {myCards.map((c) => {
               const s = STRATEGIES[c.n - 1];
               return (
                 <Btn
                   key={c.n}
+                  data-play={c.n}
                   tone="solid"
                   accent={s.hex}
                   size="lg"
                   disabled={c.used}
                   onClick={once(() => playCard(c.n))}
-                  style={{ minHeight: 64, minWidth: 195, fontSize: 15, opacity: c.used ? 0.26 : 1 }}
+                  style={{ minHeight: narrow ? 56 : 64, minWidth: 0, flex: narrow ? "1 1 40%" : "0 1 auto", padding: vw < 900 ? "0 14px" : "0 24px", fontSize: vw < 900 ? 13 : 15, letterSpacing: vw < 900 ? "0.08em" : "0.13em", opacity: c.used ? 0.3 : 1 }}
                 >
-                  <span style={{ fontFamily: MONO, fontSize: 21, marginRight: 4 }}>{c.n}</span>
+                  <span style={{ fontFamily: MONO, fontSize: vw < 900 ? 18 : 21 }}>{c.n}</span>
+                  <StrategyMark n={c.n} size={vw < 900 ? 20 : 25} width={4} />
                   {c.used ? `${s.name} played` : s.name}
                 </Btn>
               );
@@ -5209,7 +5698,7 @@ function ActionPhase({ state, dispatch, clock }) {
               tone="steel"
               size="lg"
               onClick={once(() => dispatch({ type: "TAKE_ACTION", kind: "tactical" }))}
-              style={{ minHeight: 64, minWidth: 240, fontSize: 15, flex: 1 }}
+              style={{ minHeight: narrow ? 56 : 64, minWidth: 0, flex: narrow ? "1 1 60%" : 1, padding: "0 14px", fontSize: vw < 900 ? 13 : 15, letterSpacing: vw < 900 ? "0.08em" : "0.13em" }}
             >
               Tactical or component
             </Btn>
@@ -5219,19 +5708,19 @@ function ActionPhase({ state, dispatch, clock }) {
               disabled={!canPass}
               onClick={once(() => dispatch({ type: "PASS" }))}
               title={canPass ? "End your round" : "Play your strategy card first"}
-              style={{ minHeight: 64, minWidth: 155, fontSize: 15 }}
+              style={{ minHeight: narrow ? 56 : 64, minWidth: narrow ? 92 : vw < 900 ? 100 : 155, padding: "0 14px", fontSize: vw < 900 ? 13 : 15 }}
             >
               Pass
             </Btn>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "0 16px 12px" }}>
-            <span style={{ fontFamily: BODY, fontSize: 11.5, color: canPass ? T.faint : T.amberHi }}>
+            <span style={{ fontFamily: BODY, fontSize: 12.5, color: canPass ? T.dim : T.amberHi }}>
               {canPass
                 ? "Everything played. Pass whenever you are done."
                 : `Cannot pass yet: ${unplayed.map((c) => STRATEGIES[c.n - 1].name).join(" and ")} still unplayed.`}
             </span>
             <div style={{ flex: 1 }} />
-            <Btn tone="ghost" size="sm" onClick={once(() => dispatch({ type: "SKIP_TURN" }))} title="Move on without recording an action">Skip turn</Btn>
+            <Btn tone="ghost" size="sm" onClick={once(() => dispatch({ type: "SKIP_TURN" }))} title="Move on without recording an action" style={{ whiteSpace: "nowrap" }}>Skip turn</Btn>
           </div>
         </div>
       )}
@@ -5248,7 +5737,7 @@ function ActionPhase({ state, dispatch, clock }) {
                 key={p.id}
                 onClick={() => { dispatch({ type: "SET_SPEAKER", playerId: p.id }); setPoliticsFor(null); }}
                 style={{
-                  display: "flex", alignItems: "center", gap: 13, padding: "14px 15px", borderRadius: 10, textAlign: "left",
+                  display: "flex", alignItems: "center", gap: 13, padding: "14px 15px", borderRadius: 10, textAlign: "left", minHeight: 54,
                   border: `1px solid ${on ? T.amber : T.edge}`,
                   background: on ? "rgba(201,162,75,0.12)" : "rgba(0,0,0,0.3)",
                 }}
@@ -5302,7 +5791,7 @@ function StatusPhase({ state, dispatch }) {
 
   return (
     <div className="ti4-scroll" style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))", gap: 14, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(330px, 100%), 1fr))", gap: 14, alignItems: "start" }}>
         <Panel pad={14} className="ti4-in" style={{ "--d": "120ms" }}>
           <Eyebrow style={{ padding: "0 12px 8px" }}>Status phase, in order</Eyebrow>
           {STATUS_STEPS.map((step, i) => (
@@ -5326,6 +5815,8 @@ function StatusPhase({ state, dispatch }) {
               </div>
             ))}
           </div>
+          <Rule label={`The race to ${state.options.vpLimit}`} style={{ margin: "20px 0 14px" }} />
+          <Race state={state} compact={state.players.length > 5} />
         </Panel>
       </div>
 
@@ -5380,7 +5871,7 @@ function AgendaPhase({ state, dispatch }) {
 
   return (
     <div className="ti4-scroll" style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))", gap: 14, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(330px, 100%), 1fr))", gap: 14, alignItems: "start" }}>
         <Panel pad={14} className="ti4-in" style={{ "--d": "120ms" }}>
           <Eyebrow style={{ padding: "0 12px 4px" }}>The council in session</Eyebrow>
           {sections.map((sec, si) => (
@@ -5434,8 +5925,8 @@ function AgendaPhase({ state, dispatch }) {
                       <div style={{ fontFamily: DISPLAY, fontSize: 14, fontWeight: 600, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                         {p.name}
                       </div>
-                      <div style={{ fontFamily: BODY, fontSize: 9, letterSpacing: "0.14em", textTransform: "uppercase", color: T.faint }}>
-                        {factionOf(p.factionId)?.short}
+                      <div style={{ fontFamily: BODY, fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {factionLine(p)}
                       </div>
                     </div>
                     <span
@@ -5463,7 +5954,7 @@ function AgendaPhase({ state, dispatch }) {
                       {"\u2212"}
                     </button>
                     <div style={{ fontFamily: MONO, fontSize: 36, fontWeight: 600, color: v > 0 ? T.ice : T.faint, minWidth: 58, textAlign: "center", lineHeight: 1 }}>
-                      {v}
+                      <Roll value={v} />
                     </div>
                     <button
                       onClick={() => bump(1)}
@@ -5475,8 +5966,8 @@ function AgendaPhase({ state, dispatch }) {
                   </div>
 
                   <div style={{ display: "flex", gap: 6, justifyContent: "center" }}>
-                    <Btn size="sm" tone="ghost" onClick={() => bump(-5)} disabled={v <= 0} style={{ padding: "6px 10px" }}>−5</Btn>
-                    <Btn size="sm" tone="ghost" onClick={() => bump(5)} style={{ padding: "6px 10px" }}>+5</Btn>
+                    <Btn size="sm" tone="ghost" onClick={() => bump(-5)} disabled={v <= 0} style={{ minWidth: 56, minHeight: 44 }}>−5</Btn>
+                    <Btn size="sm" tone="ghost" onClick={() => bump(5)} style={{ minWidth: 56, minHeight: 44 }}>+5</Btn>
                   </div>
                 </div>
               );
@@ -5542,6 +6033,7 @@ function VpChart({ state }) {
 }
 
 function TimeAtTable({ players, totalMs }) {
+  const narrow = useViewport().w < NARROW;
   const ranked = [...players].sort((a, b) => b.totalMs - a.totalMs);
   const max = Math.max(1, ...ranked.map((p) => p.totalMs));
   const summed = ranked.reduce((n, p) => n + p.totalMs, 0) || 1;
@@ -5562,21 +6054,21 @@ function TimeAtTable({ players, totalMs }) {
             }}
           >
             <Sigil id={p.factionId} size={26} color={colorOf(p.colorId).hex} width={6} />
-            <div style={{ width: 128, flex: "none", minWidth: 0 }}>
+            <div style={{ width: narrow ? undefined : 150, flex: narrow ? 1 : "none", minWidth: 0 }}>
               <div style={{ fontFamily: DISPLAY, fontSize: 14, fontWeight: 600, color: T.ice, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {p.name}
               </div>
-              <div style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint }}>
-                {factionOf(p.factionId)?.short}
+              <div style={{ fontFamily: BODY, fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {factionLine(p)}
               </div>
             </div>
-            <div style={{ flex: 1, minWidth: 50, height: 12, borderRadius: 99, background: "rgba(0,0,0,0.42)", border: `1px solid ${T.edge}`, overflow: "hidden" }}>
+            <div style={{ display: narrow ? "none" : "block", flex: 1, minWidth: 50, height: 12, borderRadius: 99, background: "rgba(0,0,0,0.42)", border: `1px solid ${T.edge}`, overflow: "hidden" }}>
               <div className="ti4-grow" style={{ "--d": `${400 + i * 110}ms`, width: `${(p.totalMs / max) * 100}%`, height: "100%", background: `linear-gradient(90deg, ${colorOf(p.colorId).hex}55, ${colorOf(p.colorId).hex})`, boxShadow: `0 0 12px ${hexA(colorOf(p.colorId).hex, 0.5)}` }} />
             </div>
-            <div style={{ textAlign: "right", flex: "none", width: 128 }}>
+            <div style={{ textAlign: "right", flex: "none", width: narrow ? "auto" : 156 }}>
               <div style={{ fontFamily: MONO, fontSize: 15, color: T.ice, fontWeight: 600 }}>{fmtClock(p.totalMs)}</div>
               <div style={{ fontFamily: BODY, fontSize: 10, color: T.faint }}>
-                {Math.round((p.totalMs / summed) * 100)}% · {p.turns} turns · {p.turns ? fmtClock(p.totalMs / p.turns) : "\u2013"} avg
+                {Math.round((p.totalMs / summed) * 100)}% · {plural(p.turns, "turn")} · {p.turns ? fmtClock(p.totalMs / p.turns) : "\u2013"} avg
               </div>
             </div>
           </div>
@@ -5624,8 +6116,9 @@ function Confetti({ seed, color }) {
 }
 
 function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
-  const ranked = [...state.players].sort((a, b) => b.vp - a.vp || a.totalMs - b.totalMs);
+  const ranked = standings(state);
   const winner = ranked[0];
+  const crowned = winner.vp >= state.options.vpLimit;
 
   return (
     <div className="ti4-scroll" style={{ height: "100%", overflowY: "auto", padding: "32px 22px 44px", position: "relative", zIndex: 2 }}>
@@ -5633,7 +6126,7 @@ function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
         <div style={{ textAlign: "center", marginBottom: 28 }}>
           <Confetti seed={state.gameId || winner.id} color={colorOf(winner.colorId).hex} />
           <div className="ti4-in-fade">
-            <Eyebrow style={{ letterSpacing: "0.42em", color: T.amber }}>The imperium has a new throne</Eyebrow>
+            <Eyebrow style={{ letterSpacing: "0.42em", color: T.amber }}>{crowned ? "The imperium has a new throne" : "The war ends early, with one house ahead"}</Eyebrow>
           </div>
           <div style={{ position: "relative", display: "flex", justifyContent: "center", margin: "26px 0 50px" }}>
             <div
@@ -5655,10 +6148,10 @@ function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
             <GoldTitle size={34} shine>{winner.name}</GoldTitle>
           </div>
           <div style={{ fontFamily: BODY, fontSize: 13, color: T.dim, marginTop: 8 }}>
-            {factionOf(winner.factionId)?.name} · {winner.vp} victory points
+            {factionOf(winner.factionId)?.name} · {plural(winner.vp, "victory point")}
           </div>
           <div style={{ fontFamily: MONO, fontSize: 13, color: T.faint, marginTop: 14 }}>
-            {state.round} round{state.round === 1 ? "" : "s"} · {fmtClock(clock.game)}
+            {plural(state.round, "round")} · {fmtClock(clock.game)}
           </div>
           <div style={{ fontFamily: BODY, fontSize: 11.5, color: T.amberLo, marginTop: 10, letterSpacing: "0.1em", textTransform: "uppercase" }}>
             Saved to the archive
@@ -5679,7 +6172,7 @@ function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
                     key={i}
                     style={{
                       textAlign: i < 2 ? "left" : "right", padding: "9px 10px", borderBottom: `1px solid ${T.edgeUp}`,
-                      fontSize: 9.5, letterSpacing: "0.18em", textTransform: "uppercase", color: T.faint, fontWeight: 600, whiteSpace: "nowrap",
+                      fontSize: 10.5, letterSpacing: "0.12em", textTransform: "uppercase", color: T.faint, fontWeight: 600, whiteSpace: "nowrap",
                     }}
                   >
                     {h}
@@ -5697,7 +6190,7 @@ function Summary({ state, clock, onNewGame, onMenu, onArchive }) {
                     </td>
                     <td style={{ padding: "11px 10px", borderBottom: `1px solid ${T.edge}`, fontFamily: DISPLAY, color: i === 0 ? T.amberHi : T.ice, fontWeight: 600 }}>
                       {p.name}
-                      <span style={{ display: "block", fontFamily: BODY, fontSize: 10.5, color: T.faint, fontWeight: 400 }}>{factionOf(p.factionId)?.short}</span>
+                      <span style={{ display: "block", fontFamily: BODY, fontSize: 10.5, color: T.faint, fontWeight: 400 }}>{factionLine(p)}</span>
                     </td>
                     <td style={{ ...cell, fontSize: 17, color: i === 0 ? T.amberHi : T.ice }}>{p.vp}</td>
                     <td style={cell}>{fmtClock(p.totalMs)}</td>
@@ -5737,7 +6230,7 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
     { id: "help", label: "How it works" },
   ];
   const pill = (on) => ({
-    padding: "9px 15px", borderRadius: 8, fontFamily: BODY, fontSize: 11.5, fontWeight: 600,
+    padding: "0 15px", minHeight: 44, borderRadius: 8, fontFamily: BODY, fontSize: 12, fontWeight: 600,
     letterSpacing: "0.12em", textTransform: "uppercase",
     border: `1px solid ${on ? T.amber : T.edge}`,
     color: on ? T.amberHi : T.dim,
@@ -5763,7 +6256,7 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
                   key={p.id}
                   onClick={() => dispatch({ type: "SET_SPEAKER", playerId: p.id })}
                   style={{
-                    display: "flex", alignItems: "center", gap: 8, padding: "9px 13px", borderRadius: 8,
+                    display: "flex", alignItems: "center", gap: 8, padding: "0 13px", minHeight: 44, borderRadius: 8,
                     border: `1px solid ${on ? T.amber : T.edge}`,
                     background: on ? "rgba(201,162,75,0.14)" : "rgba(0,0,0,0.3)",
                   }}
@@ -5812,7 +6305,7 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
                   key={v}
                   onClick={() => dispatch({ type: "SET_OPTION", key: "vpLimit", value: v })}
                   style={{
-                    padding: "8px 14px", borderRadius: 7, fontFamily: MONO, fontSize: 13,
+                    minWidth: 48, minHeight: 44, borderRadius: 7, fontFamily: MONO, fontSize: 13.5,
                     border: `1px solid ${state.options.vpLimit === v ? T.amber : T.edge}`,
                     color: state.options.vpLimit === v ? T.amberHi : T.dim,
                     background: state.options.vpLimit === v ? "rgba(201,162,75,0.14)" : "transparent",
@@ -5838,7 +6331,7 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
                   key={v}
                   onClick={() => dispatch({ type: "SET_OPTION", key: "apAlertSeconds", value: v })}
                   style={{
-                    padding: "8px 12px", borderRadius: 7, fontFamily: MONO, fontSize: 12,
+                    minWidth: 46, minHeight: 44, borderRadius: 7, fontFamily: MONO, fontSize: 13,
                     border: `1px solid ${state.options.apAlertSeconds === v ? T.amber : T.edge}`,
                     color: state.options.apAlertSeconds === v ? T.amberHi : T.dim,
                     background: state.options.apAlertSeconds === v ? "rgba(201,162,75,0.14)" : "transparent",
@@ -5892,7 +6385,7 @@ function MenuModal({ open, onClose, state, dispatch, onNewGame, onEndGame, onHom
           <p style={{ margin: 0 }}><strong style={{ color: T.ice }}>Passing.</strong> Pass stays locked until you have played every strategy card you hold, which is the rule people forget most.</p>
           <p style={{ margin: 0 }}><strong style={{ color: T.ice }}>Mecatol Rex.</strong> At the end of each status phase the app asks whether the custodians token has been taken. Once it has, the council sits every round without asking again.</p>
           <p style={{ margin: 0 }}><strong style={{ color: T.ice }}>Leaving the table.</strong> The game saves itself. Close the tab, come back, pick up where you left off.</p>
-          <p style={{ margin: 0, color: T.faint, fontSize: 12 }}>Unofficial fan tool. Twilight Imperium is published by Fantasy Flight Games. Every mark here was drawn for this app.</p>
+          <p style={{ margin: 0, color: T.faint, fontSize: 12 }}>Unofficial fan tool. Twilight Imperium is published by Fantasy Flight Games. Faction art and icons are theirs; everything else was made for this app.</p>
         </div>
       )}
     </Modal>
@@ -5914,8 +6407,9 @@ function PhaseCurtain({ round, phase, fresh, first }) {
       aria-hidden="true"
       style={{
         position: "fixed", left: 0, right: 0, top: "50%", transform: "translateY(-50%)", zIndex: 70, pointerEvents: "none",
-        padding: "34px 20px 36px", textAlign: "center",
-        background: "linear-gradient(180deg, rgba(4,6,13,0) 0%, rgba(4,6,13,0.86) 26%, rgba(4,6,13,0.86) 74%, rgba(4,6,13,0) 100%)",
+        viewTransitionName: "curtain",
+        padding: "58px 20px 60px", textAlign: "center",
+        background: "linear-gradient(180deg, rgba(4,6,13,0) 0%, rgba(4,6,13,0.95) 22%, rgba(4,6,13,0.95) 78%, rgba(4,6,13,0) 100%)",
       }}
     >
       <div className="ti4-curtain-line" style={{ height: 1, width: "min(560px, 80vw)", margin: "0 auto 18px", background: `linear-gradient(90deg, transparent, ${T.amber}, transparent)` }} />
@@ -5927,6 +6421,36 @@ function PhaseCurtain({ round, phase, fresh, first }) {
         {phase === "action" && first ? `${first.name} opens` : CURTAIN_SUB[phase]}
       </div>
       <div className="ti4-curtain-line" style={{ height: 1, width: "min(560px, 80vw)", margin: "18px auto 0", background: `linear-gradient(90deg, transparent, ${T.amber}, transparent)` }} />
+    </div>
+  );
+}
+
+/* A strategy card played: called out in its own colour, because the rest of
+   the table has a decision to make about it. Like the curtain, it never
+   takes a tap. */
+function CardSplash({ n, who }) {
+  const s = STRATEGIES[n - 1];
+  const { w } = useViewport();
+  const narrow = w < NARROW;
+  return (
+    <div className="ti4-splash" aria-hidden="true" style={{ position: "fixed", left: 0, right: 0, top: "50%", height: narrow ? 150 : 190, marginTop: narrow ? -75 : -95, zIndex: 70, pointerEvents: "none", overflow: "hidden" }}>
+      <div
+        className="ti4-splash-band"
+        style={{
+          position: "absolute", inset: 0,
+          background: `linear-gradient(90deg, rgba(4,6,13,0) 0%, rgba(4,6,13,0.94) 18%, ${mix(s.hex, "#04060d", 0.72)} 50%, rgba(4,6,13,0.94) 82%, rgba(4,6,13,0) 100%)`,
+          borderTop: `1px solid ${hexA(s.hex, 0.8)}`, borderBottom: `1px solid ${hexA(s.hex, 0.8)}`,
+          WebkitMaskImage: "linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent)", maskImage: "linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent)",
+        }}
+      />
+      <div style={{ position: "relative", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: narrow ? 18 : 30, padding: "0 20px" }}>
+        <StrategyMark n={n} size={narrow ? 66 : 104} color={s.hex} width={2.4} className="ti4-splash-icon" style={{ filter: `drop-shadow(0 0 18px ${hexA(s.hex, 0.8)})` }} />
+        <div style={{ minWidth: 0 }}>
+          <div className="ti4-splash-text" style={{ "--d": "120ms" }}><Eyebrow style={{ color: T.ice }}>{who} plays</Eyebrow></div>
+          <div className="ti4-splash-text" style={{ "--d": "180ms", fontFamily: DISPLAY, fontWeight: 700, fontSize: narrow ? 27 : 46, letterSpacing: "0.05em", color: "#fff", lineHeight: 1.2, textShadow: `0 0 34px ${s.hex}` }}>{s.name}</div>
+          <div className="ti4-splash-text" style={{ "--d": "260ms", fontFamily: BODY, fontSize: narrow ? 12 : 14, color: T.ice, opacity: 0.85, marginTop: 4 }}>Everyone else: use the secondary?</div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -5997,10 +6521,30 @@ export default function Extracomputer() {
   /* Phase and round changes play through the same transition and raise the
      curtain announcing the new phase. Undo and redo stay quiet: they are
      corrections, not news. */
-  const quiet = useRef(0);
+  const liveState = useRef(state);
+  liveState.current = state;
+  const [splash, setSplash] = useState(null);
+  const splashTimer = useRef(null);
+  const [pulse, setPulse] = useState(null);
   const vdispatch = useCallback((action) => {
-    if (PHASE_ACTIONS.has(action.type)) transition(() => dispatch(action), "forward");
-    else dispatch(action);
+    if (PHASE_ACTIONS.has(action.type)) {
+      jump();
+      setSplash(null);
+      transition(() => dispatch(action), "forward");
+      return;
+    }
+    if (action.type === "TAKE_ACTION" && action.cardN) {
+      const st = liveState.current;
+      const who = initiativeOrder(st)[st.activeIndex];
+      setPulse({ id: Date.now() + Math.random(), color: STRATEGIES[action.cardN - 1].hex });
+      /* Politics opens the Speaker picker, which says as much by itself */
+      if (who && action.cardN !== 3) {
+        setSplash({ id: Date.now(), n: action.cardN, who: who.name });
+        clearTimeout(splashTimer.current);
+        splashTimer.current = setTimeout(() => setSplash(null), 2150);
+      }
+    }
+    dispatch(action);
   }, [dispatch]);
   const [curtain, setCurtain] = useState(null);
   const lastPhase = useRef(null);
@@ -6010,7 +6554,7 @@ export default function Extracomputer() {
     lastPhase.current = key;
     if (!prev || prev === key) return;
     /* an undone phase change takes its announcement with it */
-    if (Date.now() - quiet.current < 600 || state.stage !== "playing" || mode !== "game") { setCurtain(null); return; }
+    if (steppingBack() || state.stage !== "playing" || mode !== "game") { setCurtain(null); return; }
     const prevRound = Number(prev.split("|")[1]);
     setCurtain({ id: key + Date.now(), round: state.round, phase: state.phase, fresh: state.round !== prevRound || !prev.startsWith("playing") });
     const t = setTimeout(() => setCurtain(null), 2400);
@@ -6093,7 +6637,6 @@ export default function Extracomputer() {
 
   /* A scored point sends a shockwave out from the core in that
      player's colour. Undoing a point does not fire one; redoing does. */
-  const [pulse, setPulse] = useState(null);
   const lastVp = useRef(null);
   useEffect(() => {
     const next = {};
@@ -6108,6 +6651,17 @@ export default function Extracomputer() {
       setPulse({ id: Date.now() + Math.random(), color: colorOf(scorer.colorId).hex });
     }
   }, [state.players, state.stage]);
+
+  /* The throne taken: the whole sky rings with the winner's colour. */
+  useEffect(() => {
+    if (state.stage !== "ended") return;
+    const w = standings(state)[0];
+    if (!w) return;
+    const hex = colorOf(w.colorId).hex;
+    const ts = [300, 900, 1500, 2300].map((ms, i) => setTimeout(() => setPulse({ id: `end-${i}-${Date.now()}`, color: i % 2 ? T.amberHi : hex }), ms));
+    return () => ts.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.stage]);
 
   /* Keep the iPad awake while a game is live. Six hours of TI4 with the
      screen dropping out every two minutes is its own kind of misery.
@@ -6135,8 +6689,8 @@ export default function Extracomputer() {
     };
   }, [mode, state.stage]);
 
-  const doUndo = useCallback(() => { quiet.current = Date.now(); const l = undo(); if (l) say(`Undone — ${l}`); }, [undo, say]);
-  const doRedo = useCallback(() => { quiet.current = Date.now(); const l = redo(); if (l) say(`Redone — ${l}`); }, [redo, say]);
+  const doUndo = useCallback(() => { Stage.back = Date.now(); setSplash(null); const l = undo(); if (l) say(`Undone — ${l}`); }, [undo, say]);
+  const doRedo = useCallback(() => { Stage.back = Date.now(); setSplash(null); const l = redo(); if (l) say(`Redone — ${l}`); }, [redo, say]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -6194,7 +6748,7 @@ export default function Extracomputer() {
     if (wrote) say("Previous game filed in the archive");
   };
 
-  const resume = () => transition(() => { restore(resumable); setResumable(null); setMode("game"); }, "forward");
+  const resume = () => { jump(); transition(() => { restore(resumable); setResumable(null); setMode("game"); }, "forward"); };
 
   const galaxyOn = state.options.galaxy !== false;
 
@@ -6227,7 +6781,7 @@ export default function Extracomputer() {
       <Setup
         prefill={prefill}
         onExit={goHome}
-        onStart={(cfg) => transition(() => { setPrefill(null); dispatch({ type: "START_GAME", ...cfg }); }, "forward")}
+        onStart={(cfg) => { jump(); transition(() => { setPrefill(null); dispatch({ type: "START_GAME", ...cfg }); }, "forward"); }}
       />
     );
   } else if (state.stage === "ended") {
@@ -6315,6 +6869,7 @@ export default function Extracomputer() {
         {body}
       </div>
       {curtain && <PhaseCurtain key={curtain.id} {...curtain} players={state.players} first={initiativeOrder(state)[0]} />}
+      {splash && <CardSplash key={splash.id} n={splash.n} who={splash.who} />}
       <Toast message={toast} />
     </div>
   );
